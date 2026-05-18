@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distribució d'hores FEMPO · IES Josep Miquel Guàrdia</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #faf8f3; --surface: #ffffff; --surface-2: #f3efe6;
+    --border: #e4ddcc; --border-strong: #c9bfa6;
+    --text: #2c2a24; --text-muted: #6b6655; --text-faint: #9a9279;
+    --accent: #c97f4a; --accent-soft: #f5e6d8; --accent-text: #8a4f24;
+    --info: #4a7fc9; --info-soft: #e3edf9; --info-text: #24508a;
+    --success: #4a8a5a; --success-soft: #e0eee2; --success-text: #2c5a36;
+    --warning: #c99a4a; --warning-soft: #f7ecd5; --warning-text: #8a6624;
+    --danger: #c95a5a; --danger-soft: #f6dede; --danger-text: #8a3030;
+    --purple: #8a5ac9; --purple-soft: #ece3f5; --purple-text: #5a3a8a;
+    --radius: 8px; --radius-lg: 12px;
+    --shadow: 0 1px 3px rgba(60, 50, 30, 0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--text); margin: 0; padding: 1.5rem; line-height: 1.5;
+  }
+  .container { max-width: 1100px; margin: 0 auto; }
+  h1 { font-size: 22px; font-weight: 500; margin: 0 0 0.25rem; }
+  h2 { font-size: 17px; font-weight: 500; margin: 1.25rem 0 0.75rem; }
+  .subtitle { font-size: 13px; color: var(--text-muted); margin: 0 0 1.5rem; }
+  .hidden { display: none !important; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; }
+  .tab {
+    background: transparent; border: none; padding: 8px 14px;
+    font-size: 13px; color: var(--text-muted); cursor: pointer;
+    border-radius: var(--radius) var(--radius) 0 0;
+    font-family: inherit; border-bottom: 2px solid transparent;
+    margin-bottom: -1px; transition: all 0.15s;
+  }
+  .tab:hover { color: var(--text); background: var(--surface-2); }
+  .tab.active { color: var(--accent-text); background: var(--accent-soft); border-bottom-color: var(--accent); font-weight: 500; }
+  .tab.rep { color: var(--purple-text); }
+  .tab.rep:hover { background: var(--purple-soft); }
+  .tab.rep.active { color: var(--purple-text); background: var(--purple-soft); border-bottom-color: var(--purple); }
+  .tab-separator { width: 1px; background: var(--border); margin: 0 4px; align-self: stretch; }
+
+  .params { background: var(--surface-2); border-radius: var(--radius-lg); padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+  .params-title {
+    font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;
+    margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  }
+  .params-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 24px; }
+  .param label { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 6px; }
+  .param-with-value { display: flex; align-items: center; gap: 12px; }
+  .param-value { font-weight: 500; min-width: 45px; text-align: right; font-size: 14px; }
+  .toggle-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-muted); text-transform: none; letter-spacing: 0; font-weight: normal; }
+  .toggle { position: relative; width: 36px; height: 20px; background: var(--border); border-radius: 10px; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
+  .toggle.on { background: var(--accent); }
+  .toggle::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: white; border-radius: 50%; transition: transform 0.2s; box-shadow: 0 1px 2px rgba(0,0,0,0.2); }
+  .toggle.on::after { transform: translateX(16px); }
+
+  input[type="number"], input[type="text"], select {
+    border: 1px solid var(--border); background: var(--surface);
+    border-radius: var(--radius); padding: 6px 10px;
+    font-family: inherit; font-size: 13px; color: var(--text); transition: border-color 0.15s;
+  }
+  input[type="number"]:focus, input[type="text"]:focus, select:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  input[type="number"] { width: 90px; text-align: right; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; background: var(--border); border-radius: 2px; outline: none; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 18px; background: var(--accent); border-radius: 50%; cursor: pointer; border: 2px solid var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+  input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; background: var(--accent); border-radius: 50%; cursor: pointer; border: 2px solid var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,0.15); }
+  input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+  .resum { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 1.25rem; }
+  .resum-card { background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; }
+  .resum-label { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+  .resum-value { font-size: 20px; font-weight: 500; }
+
+  .validacio { padding: 10px 14px; border-radius: var(--radius); font-size: 13px; margin-bottom: 1rem; }
+  .validacio.ok { background: var(--success-soft); color: var(--success-text); }
+  .validacio.warn { background: var(--warning-soft); color: var(--warning-text); }
+  .validacio.err { background: var(--danger-soft); color: var(--danger-text); }
+
+  .table-wrap { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 0.5rem 0.75rem; margin-bottom: 0.75rem; overflow-x: auto; box-shadow: var(--shadow); }
+  table { width: 100%; font-size: 13px; border-collapse: collapse; min-width: 700px; }
+  thead th { text-align: left; padding: 10px 6px; font-weight: 500; color: var(--text-muted); border-bottom: 1px solid var(--border); font-size: 12px; }
+  thead th.right { text-align: right; }
+  thead th.center { text-align: center; }
+  tbody tr { border-bottom: 1px solid var(--border); }
+  tbody tr:last-child { border-bottom: none; }
+  tbody td { padding: 5px 6px; }
+  td.right { text-align: right; }
+  td.center { text-align: center; }
+  tfoot tr { border-top: 2px solid var(--border-strong); font-weight: 500; }
+  tfoot td { padding: 10px 6px; }
+
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 0.5rem; }
+  button.btn { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 12px; font-size: 13px; font-family: inherit; color: var(--text); cursor: pointer; transition: all 0.15s; }
+  button.btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+  button.btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+  button.btn-primary:hover { background: var(--accent-text); }
+  button.btn-purple { background: var(--purple); color: white; border-color: var(--purple); }
+  button.btn-purple:hover { background: var(--purple-text); }
+  button.btn-icon { border: none; background: transparent; cursor: pointer; padding: 4px; color: var(--text-faint); font-size: 16px; }
+  button.btn-icon:hover { color: var(--danger); }
+  .input-manual { border-color: var(--info) !important; background: var(--info-soft) !important; }
+  .nom-no-dual { color: var(--info-text) !important; font-style: italic; }
+  .nota { font-size: 12px; color: var(--text-faint); margin-top: 1rem; line-height: 1.5; }
+  .header-actions { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+  .global-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .save-indicator { font-size: 12px; color: var(--text-faint); display: flex; align-items: center; gap: 6px; transition: opacity 0.3s; }
+  .save-indicator.saving { color: var(--warning-text); }
+  .save-indicator.saved { color: var(--success-text); }
+  .save-indicator.error { color: var(--danger-text); }
+  .save-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  /* Repartiment */
+  .professor-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 1rem 1.25rem;
+    margin-bottom: 1rem; box-shadow: var(--shadow);
+  }
+  .professor-header {
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+    margin-bottom: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border);
+  }
+  .professor-header input[type="text"] { flex: 1; min-width: 180px; font-weight: 500; font-size: 15px; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 12px; font-weight: 500; }
+  .badge.ok { background: var(--success-soft); color: var(--success-text); }
+  .badge.warn { background: var(--warning-soft); color: var(--warning-text); }
+  .badge.err { background: var(--danger-soft); color: var(--danger-text); }
+  .add-mod-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--border); }
+  .add-mod-row select { flex: 1; min-width: 250px; }
+
+  @media (max-width: 720px) {
+    body { padding: 1rem; }
+    .resum { grid-template-columns: repeat(2, 1fr); }
+    .params-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container" id="app">
+  <div class="header-actions">
+    <div>
+      <h1>Distribució d'hores FEMPO</h1>
+      <p class="subtitle">IES Josep Miquel Guàrdia · Formació Professional</p>
+    </div>
+    <div class="global-actions">
+      <span class="save-indicator saved" id="save-indicator"><span class="save-dot"></span><span id="save-text">Desat</span></span>
+      <button class="btn" id="exportar">Exportar JSON</button>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <!-- VISTA GRUP -->
+  <div id="vista-grup">
+    <div class="params">
+      <div class="params-title">
+        <span>Paràmetres del curs</span>
+        <div class="toggle-row">
+          <span id="toggle-label">Mostrar decimals (2)</span>
+          <div class="toggle" id="toggle-arrodonir" role="switch" aria-checked="false" tabindex="0"></div>
+        </div>
+      </div>
+      <div class="params-grid">
+        <div class="param">
+          <label>Setmanes totals del curs</label>
+          <div class="param-with-value">
+            <input type="range" id="setmanes-total" min="20" max="42" step="1">
+            <span class="param-value" id="setmanes-total-val">32</span>
+          </div>
+        </div>
+        <div class="param">
+          <label>Hores setmanals d'horari</label>
+          <div class="param-with-value">
+            <input type="range" id="hores-setmanals" min="20" max="35" step="1">
+            <span class="param-value" id="hores-setmanals-val">30</span>
+          </div>
+        </div>
+        <div class="param">
+          <label>Hores totals de FEMPO</label>
+          <div class="param-with-value">
+            <input type="range" id="hores-fempo" min="0" max="400" step="5">
+            <span class="param-value" id="hores-fempo-val">120</span>
+          </div>
+        </div>
+        <div class="param">
+          <label>Hores diàries de FEMPO</label>
+          <div class="param-with-value">
+            <input type="range" id="hores-dia" min="3" max="8" step="1">
+            <span class="param-value" id="hores-dia-val">6</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="resum">
+      <div class="resum-card"><div class="resum-label">Set. FEMPO</div><div class="resum-value" id="set-fempo">4</div></div>
+      <div class="resum-card"><div class="resum-label">Set. centre</div><div class="resum-value" id="set-centre">28</div></div>
+      <div class="resum-card"><div class="resum-label">H. set. FEMPO</div><div class="resum-value" id="set-h-fempo">30</div></div>
+      <div class="resum-card"><div class="resum-label">Suma h./set.</div><div class="resum-value" id="suma-set">31.07</div></div>
+      <div class="resum-card"><div class="resum-label">H. set. lectives</div><div class="resum-value" id="lectives">32</div></div>
+    </div>
+
+    <div class="validacio" id="validacio"></div>
+
+    <div class="table-wrap">
+      <table>
+        <colgroup>
+          <col style="width: 34%;"><col style="width: 12%;"><col style="width: 9%;"><col style="width: 14%;"><col style="width: 12%;"><col style="width: 13%;"><col style="width: 6%;">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Mòdul</th><th class="right">Total h.</th><th class="center">Dual.</th>
+            <th class="center">H. FEMPO</th><th class="right">H. centre</th>
+            <th class="right" id="th-hset">H./set. centre</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="taula-modules"></tbody>
+        <tfoot>
+          <tr>
+            <td>Total</td><td class="right" id="t-total">0</td><td></td>
+            <td class="center" id="t-fempo">0</td><td class="right" id="t-centre">0</td>
+            <td class="right" id="t-set">0.00</td><td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="add-modul">+ Afegir mòdul</button>
+      <button class="btn" id="reset-fempo">Repartiment FEMPO automàtic</button>
+      <button class="btn" id="reset-grup">Buidar grup</button>
+    </div>
+
+    <p class="nota">
+      Edita qualsevol cel·la directament. Les hores de FEMPO es reparteixen proporcionalment entre els mòduls que dualitzen; pots sobreescriure-les manualment (els camps editats es marquen en blau). Les dades es desen automàticament al núvol.
+    </p>
+  </div>
+
+  <!-- VISTA REPARTIMENT -->
+  <div id="vista-repartiment" class="hidden">
+    <div class="params">
+      <div class="params-title">
+        <span id="rep-titol">Repartiment de càrrega lectiva</span>
+      </div>
+      <p style="font-size: 13px; color: var(--text-muted); margin: 0;">
+        Les hores setmanals de cada mòdul es calculen com a <strong>mitjana anual</strong>:
+        hores totals del mòdul ÷ setmanes del curs. D'aquesta manera es té en compte que
+        l'alumnat va a pràctiques o que un curs acaba abans. Límits: <strong>jornada sencera 18–21 h/set.</strong>,
+        <strong>mitja jornada fins a 9 h/set.</strong>
+      </p>
+    </div>
+
+    <div id="professors-container"></div>
+
+    <div class="actions">
+      <button class="btn btn-purple" id="add-professor">+ Afegir professor/a</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== CONFIGURACIÓ SUPABASE ==========
+const SUPABASE_URL = 'https://lawknzzpqudysoqiyeqr.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxhd2tuenpwcXVkeXNvcWl5ZXFyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg0NTc2NDIsImV4cCI6MjA5NDAzMzY0Mn0.rT-veakdNHKzT1TqJ26If6xK059FDNa70fNdr92kCGg';
+const CENTRE_ID = 'ies-jmg-alaior';
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ========== CONSTANTS ==========
+const GRUPS = [
+  { id: 'gb1', nom: '1r GB Serveis Comercials', curt: '1r GB', dept: 'comerc' },
+  { id: 'gb2', nom: '2n GB Serveis Comercials', curt: '2n GB', dept: 'comerc' },
+  { id: 'cm-ac1', nom: '1r CFGM Activitats Comercials', curt: '1r CM AC', dept: 'comerc' },
+  { id: 'cm-ac2', nom: '2n CFGM Activitats Comercials', curt: '2n CM AC', dept: 'comerc' },
+  { id: 'cm-fp1', nom: '1r CFGM Farmàcia i Parafarmàcia', curt: '1r CM FP', dept: 'sanitat' },
+  { id: 'cm-fp2', nom: '2n CFGM Farmàcia i Parafarmàcia', curt: '2n CM FP', dept: 'sanitat' },
+  { id: 'cs-mp1', nom: '1r CFGS Màrqueting i Publicitat', curt: '1r CS MP', dept: 'comerc' },
+  { id: 'cs-mp2', nom: '2n CFGS Màrqueting i Publicitat', curt: '2n CS MP', dept: 'comerc' }
+];
+
+const REPARTIMENTS = [
+  { id: 'rep-sanitat', nom: 'Repartiment Sanitat 26/27', curt: 'Rep. Sanitat', dept: 'sanitat' },
+  { id: 'rep-comerc', nom: 'Repartiment Comerç 26/27', curt: 'Rep. Comerç', dept: 'comerc' }
+];
+
+const PARAMS_DEFAULT = { setmanesTotal: 32, horesSetmanals: 30, horesFempo: 120, horesDia: 6 };
+const SETMANES_CURS_DEFAULT = 32;
+const LIMITS = {
+  sencera: { min: 18, max: 21 },
+  mitja: { min: 0, max: 9 }
+};
+
+const EXEMPLE_AC1 = [
+  { nom: "Màrqueting en l'activitat comercial", total: 170, dualitza: true, fempoManual: null },
+  { nom: "Gestió de compres", total: 105, dualitza: true, fempoManual: null },
+  { nom: "Dinamització del punt de venda", total: 165, dualitza: true, fempoManual: null },
+  { nom: "Processos de venda", total: 165, dualitza: true, fempoManual: null },
+  { nom: "Aplicacions informàtiques per al comerç", total: 105, dualitza: true, fempoManual: null },
+  { nom: "Anglès professional", total: 160, dualitza: false, fempoManual: null },
+  { nom: "Digitalització aplicada als sectors productius", total: 30, dualitza: false, fempoManual: null },
+  { nom: "Itinerari personal per a l'ocupabilitat I", total: 90, dualitza: false, fempoManual: null }
+];
+
+// ========== ESTAT ==========
+let state = {};       // state[grupId] = { params, modules }
+let repartiments = {}; // repartiments[repId] = { professors: [...] }
+let prefs = { arrodonir: false };
+let tabActiu = GRUPS[0].id;
+let saveTimeouts = {};
+
+// ========== DESAR / CARREGAR ==========
+function mostrarDesat(estat) {
+  const el = document.getElementById('save-indicator');
+  const txt = document.getElementById('save-text');
+  el.classList.remove('saving', 'saved', 'error');
+  if (estat === 'saving') { el.classList.add('saving'); txt.textContent = 'Desant…'; }
+  else if (estat === 'saved') { el.classList.add('saved'); txt.textContent = 'Desat al núvol ✓'; }
+  else if (estat === 'error') { el.classList.add('error'); txt.textContent = 'Error en desar'; }
+}
+
+async function carregarDades() {
+  // Grups
+  const { data: grupsData, error: errorG } = await sb
+    .from('fempo_grups').select('grup_id, params, modules').eq('centre_id', CENTRE_ID);
+
+  if (errorG) {
+    console.error('Error grups:', errorG);
+    alert('Error carregant grups: ' + errorG.message + '\n\nAssegura\'t d\'haver executat el SQL d\'actualització.');
+    return;
+  }
+
+  GRUPS.forEach(g => {
+    const saved = (grupsData || []).find(d => d.grup_id === g.id);
+    if (saved) {
+      state[g.id] = {
+        params: saved.params || Object.assign({}, PARAMS_DEFAULT),
+        modules: saved.modules || []
+      };
+    } else {
+      state[g.id] = {
+        params: Object.assign({}, PARAMS_DEFAULT),
+        modules: g.id === 'cm-ac1' ? JSON.parse(JSON.stringify(EXEMPLE_AC1)) : []
+      };
+      desarGrup(g.id, true);
+    }
+  });
+
+  // Repartiments
+  const { data: repsData, error: errorR } = await sb
+    .from('fempo_repartiments').select('rep_id, professors').eq('centre_id', CENTRE_ID);
+
+  if (errorR) {
+    console.error('Error repartiments:', errorR);
+  }
+
+  REPARTIMENTS.forEach(r => {
+    const saved = (repsData || []).find(d => d.rep_id === r.id);
+    if (saved) {
+      repartiments[r.id] = { professors: saved.professors || [] };
+    } else {
+      repartiments[r.id] = { professors: [] };
+      desarRepartiment(r.id, true);
+    }
+  });
+
+  // Prefs
+  const { data: prefsData } = await sb
+    .from('fempo_prefs').select('prefs').eq('centre_id', CENTRE_ID).maybeSingle();
+  if (prefsData && prefsData.prefs) {
+    prefs = Object.assign(prefs, prefsData.prefs);
+  }
+}
+
+async function desarGrup(grupId, immediat) {
+  const grup = GRUPS.find(g => g.id === grupId);
+  if (!grup) return;
+  const modulesNets = state[grupId].modules.map(m => ({
+    nom: m.nom, total: m.total, dualitza: m.dualitza,
+    fempoManual: m.fempoManual !== undefined ? m.fempoManual : null
+  }));
+  const payload = {
+    centre_id: CENTRE_ID, grup_id: grupId, grup_nom: grup.nom,
+    params: state[grupId].params, modules: modulesNets
+  };
+  const fer = async () => {
+    mostrarDesat('saving');
+    const { error } = await sb.from('fempo_grups').upsert(payload, { onConflict: 'centre_id,grup_id' });
+    if (error) { console.error('Error desant grup:', error); mostrarDesat('error'); }
+    else mostrarDesat('saved');
+  };
+  if (immediat) await fer();
+  else { clearTimeout(saveTimeouts['g_' + grupId]); saveTimeouts['g_' + grupId] = setTimeout(fer, 500); }
+}
+
+async function desarRepartiment(repId, immediat) {
+  const rep = REPARTIMENTS.find(r => r.id === repId);
+  if (!rep) return;
+  const payload = {
+    centre_id: CENTRE_ID, rep_id: repId, rep_nom: rep.nom,
+    professors: repartiments[repId].professors || []
+  };
+  const fer = async () => {
+    mostrarDesat('saving');
+    const { error } = await sb.from('fempo_repartiments').upsert(payload, { onConflict: 'centre_id,rep_id' });
+    if (error) { console.error('Error desant repartiment:', error); mostrarDesat('error'); }
+    else mostrarDesat('saved');
+  };
+  if (immediat) await fer();
+  else { clearTimeout(saveTimeouts['r_' + repId]); saveTimeouts['r_' + repId] = setTimeout(fer, 500); }
+}
+
+async function desarPrefs() {
+  mostrarDesat('saving');
+  const { error } = await sb.from('fempo_prefs').upsert(
+    { centre_id: CENTRE_ID, prefs: prefs },
+    { onConflict: 'centre_id' }
+  );
+  if (error) { console.error(error); mostrarDesat('error'); }
+  else mostrarDesat('saved');
+}
+
+function desar() {
+  if (esTabRepartiment(tabActiu)) desarRepartiment(tabActiu, false);
+  else desarGrup(tabActiu, false);
+}
+
+// ========== HELPERS ==========
+function esTabRepartiment(tabId) { return REPARTIMENTS.some(r => r.id === tabId); }
+function grupActual() { return state[tabActiu]; }
+function repartimentActual() { return repartiments[tabActiu]; }
+function fmt(n) { if (prefs.arrodonir) return Math.ceil(n); return n.toFixed(2); }
+
+// ========== CÀLCUL FEMPO ==========
+function calcularFempo(grupId) {
+  const g = state[grupId];
+  const dualitzen = g.modules.filter(m => m.dualitza);
+  const horesManuals = dualitzen.filter(m => m.fempoManual !== null && m.fempoManual !== undefined).reduce((s, m) => s + m.fempoManual, 0);
+  const horesPerRepartir = Math.max(0, g.params.horesFempo - horesManuals);
+  const totalDualAuto = dualitzen.filter(m => m.fempoManual === null || m.fempoManual === undefined).reduce((s, m) => s + m.total, 0);
+
+  g.modules.forEach(m => {
+    if (!m.dualitza) { m.fempoCalc = 0; return; }
+    if (m.fempoManual !== null && m.fempoManual !== undefined) { m.fempoCalc = m.fempoManual; return; }
+    m.fempoCalc = totalDualAuto > 0 ? Math.round(m.total * horesPerRepartir / totalDualAuto) : 0;
+  });
+  const sumaActual = g.modules.filter(m => m.dualitza).reduce((s, m) => s + m.fempoCalc, 0);
+  const diff = g.params.horesFempo - sumaActual;
+  if (diff !== 0) {
+    const idx = g.modules.findIndex(m => m.dualitza && (m.fempoManual === null || m.fempoManual === undefined));
+    if (idx >= 0) g.modules[idx].fempoCalc = Math.max(0, g.modules[idx].fempoCalc + diff);
+  }
+}
+
+// Obté tots els mòduls d'un departament (per al desplegable de repartiment)
+function modulsDelDept(dept) {
+  const llista = [];
+  GRUPS.filter(g => g.dept === dept).forEach(g => {
+    state[g.id].modules.forEach((m, idx) => {
+      llista.push({
+        grupId: g.id,
+        grupCurt: g.curt,
+        idx: idx,
+        nom: m.nom,
+        total: m.total,
+        setmanesCurs: state[g.id].params.setmanesTotal || SETMANES_CURS_DEFAULT
+      });
+    });
+  });
+  return llista;
+}
+
+// ========== RENDER PESTANYES ==========
+function renderTabs() {
+  const tabs = document.getElementById('tabs');
+  tabs.innerHTML = '';
+  GRUPS.forEach(g => {
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (g.id === tabActiu ? ' active' : '');
+    btn.textContent = g.curt;
+    btn.title = g.nom;
+    btn.onclick = () => { tabActiu = g.id; render(); };
+    tabs.appendChild(btn);
+  });
+  const sep = document.createElement('div');
+  sep.className = 'tab-separator';
+  tabs.appendChild(sep);
+  REPARTIMENTS.forEach(r => {
+    const btn = document.createElement('button');
+    btn.className = 'tab rep' + (r.id === tabActiu ? ' active' : '');
+    btn.textContent = r.curt;
+    btn.title = r.nom;
+    btn.onclick = () => { tabActiu = r.id; render(); };
+    tabs.appendChild(btn);
+  });
+}
+
+// ========== RENDER VISTA GRUP ==========
+function escriureParams() {
+  const p = grupActual().params;
+  document.getElementById('setmanes-total').value = p.setmanesTotal;
+  document.getElementById('setmanes-total-val').textContent = p.setmanesTotal;
+  document.getElementById('hores-setmanals').value = p.horesSetmanals;
+  document.getElementById('hores-setmanals-val').textContent = p.horesSetmanals;
+  document.getElementById('hores-fempo').value = p.horesFempo;
+  document.getElementById('hores-fempo-val').textContent = p.horesFempo;
+  document.getElementById('hores-dia').value = p.horesDia;
+  document.getElementById('hores-dia-val').textContent = p.horesDia;
+
+  const toggle = document.getElementById('toggle-arrodonir');
+  toggle.classList.toggle('on', prefs.arrodonir);
+  toggle.setAttribute('aria-checked', prefs.arrodonir);
+  document.getElementById('toggle-label').textContent = prefs.arrodonir ? 'Arrodonir a enter superior' : 'Mostrar decimals (2)';
+  document.getElementById('th-hset').textContent = prefs.arrodonir ? 'H./set. lect.' : 'H./set. centre';
+}
+
+function renderVistaGrup() {
+  document.getElementById('vista-grup').classList.remove('hidden');
+  document.getElementById('vista-repartiment').classList.add('hidden');
+
+  const g = grupActual();
+  escriureParams();
+
+  const horesSetFempo = g.params.horesDia * 5;
+  const setFempo = horesSetFempo > 0 ? g.params.horesFempo / horesSetFempo : 0;
+  const setCentre = g.params.setmanesTotal - setFempo;
+
+  document.getElementById('set-fempo').textContent = fmt(setFempo);
+  document.getElementById('set-centre').textContent = fmt(setCentre);
+  document.getElementById('set-h-fempo').textContent = horesSetFempo;
+
+  calcularFempo(tabActiu);
+
+  const tbody = document.getElementById('taula-modules');
+  tbody.innerHTML = '';
+  if (g.modules.length === 0) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = '<td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-faint); font-style: italic;">No hi ha mòduls. Afegeix-ne un amb el botó de sota.</td>';
+    tbody.appendChild(tr);
+  }
+
+  let totHores = 0, totFempo = 0, totCentre = 0, totSet = 0, totLect = 0;
+  g.modules.forEach((m, i) => {
+    const horesCentre = m.total - m.fempoCalc;
+    const horesSet = setCentre > 0 ? horesCentre / setCentre : 0;
+    const horesLect = Math.ceil(horesSet);
+    totHores += m.total; totFempo += m.fempoCalc; totCentre += horesCentre; totSet += horesSet; totLect += horesLect;
+
+    const esManual = m.fempoManual !== null && m.fempoManual !== undefined;
+    const tr = document.createElement('tr');
+    const valorMostrat = prefs.arrodonir ? horesLect : horesSet.toFixed(2);
+    tr.innerHTML =
+      '<td><input type="text" value="' + m.nom.replace(/"/g, '&quot;') + '" data-idx="' + i + '" data-camp="nom" style="width: 100%;" class="' + (!m.dualitza ? 'nom-no-dual' : '') + '"></td>' +
+      '<td class="right"><input type="number" min="0" value="' + m.total + '" data-idx="' + i + '" data-camp="total" style="width: 80px;"></td>' +
+      '<td class="center"><input type="checkbox" ' + (m.dualitza ? 'checked' : '') + ' data-idx="' + i + '" data-camp="dualitza"></td>' +
+      '<td class="center">' + (m.dualitza
+        ? '<input type="number" min="0" max="' + m.total + '" value="' + m.fempoCalc + '" data-idx="' + i + '" data-camp="fempo" style="width: 80px;" class="' + (esManual ? 'input-manual' : '') + '">'
+        : '<span style="color: var(--text-faint);">—</span>') + '</td>' +
+      '<td class="right">' + horesCentre + '</td>' +
+      '<td class="right" style="font-weight: 500; color: ' + (prefs.arrodonir ? 'var(--accent-text)' : 'inherit') + ';">' + valorMostrat + '</td>' +
+      '<td class="center"><button class="btn-icon" data-idx="' + i + '" data-camp="del">✕</button></td>';
+    tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll('input, button').forEach(el => {
+    const idx = parseInt(el.dataset.idx);
+    const camp = el.dataset.camp;
+    if (isNaN(idx)) return;
+    if (camp === 'nom') el.addEventListener('change', e => { g.modules[idx].nom = e.target.value; desar(); render(); });
+    else if (camp === 'total') el.addEventListener('change', e => {
+      g.modules[idx].total = Math.max(0, parseFloat(e.target.value) || 0);
+      if (g.modules[idx].fempoManual !== null && g.modules[idx].fempoManual > g.modules[idx].total) g.modules[idx].fempoManual = g.modules[idx].total;
+      desar(); render();
+    });
+    else if (camp === 'dualitza') el.addEventListener('change', e => {
+      g.modules[idx].dualitza = e.target.checked;
+      if (!e.target.checked) g.modules[idx].fempoManual = null;
+      desar(); render();
+    });
+    else if (camp === 'fempo') el.addEventListener('change', e => {
+      const val = e.target.value;
+      if (val === '' || val === null) g.modules[idx].fempoManual = null;
+      else g.modules[idx].fempoManual = Math.max(0, Math.min(g.modules[idx].total, parseFloat(val) || 0));
+      desar(); render();
+    });
+    else if (camp === 'del') el.addEventListener('click', () => {
+      if (confirm('Eliminar el mòdul "' + g.modules[idx].nom + '"?')) { g.modules.splice(idx, 1); desar(); render(); }
+    });
+  });
+
+  document.getElementById('t-total').textContent = totHores;
+  document.getElementById('t-fempo').textContent = totFempo;
+  document.getElementById('t-centre').textContent = totCentre;
+  document.getElementById('t-set').textContent = prefs.arrodonir ? totLect : totSet.toFixed(2);
+  document.getElementById('suma-set').textContent = fmt(totSet);
+  document.getElementById('lectives').textContent = totLect;
+
+  const validacio = document.getElementById('validacio');
+  const diff = totSet - g.params.horesSetmanals;
+  if (g.modules.length === 0) { validacio.className = 'validacio warn'; validacio.innerHTML = 'Encara no hi ha mòduls.'; }
+  else if (Math.abs(diff) < 0.05) { validacio.className = 'validacio ok'; validacio.innerHTML = '✓ Quadra perfectament: ' + totSet.toFixed(2) + ' h/set.'; }
+  else if (diff > 0) { validacio.className = 'validacio warn'; validacio.innerHTML = '⚠ Sobren ' + diff.toFixed(2) + ' h/set.'; }
+  else { validacio.className = 'validacio err'; validacio.innerHTML = '⚠ Falten ' + Math.abs(diff).toFixed(2) + ' h/set.'; }
+}
+
+// ========== RENDER VISTA REPARTIMENT ==========
+function renderVistaRepartiment() {
+  document.getElementById('vista-grup').classList.add('hidden');
+  document.getElementById('vista-repartiment').classList.remove('hidden');
+
+  const rep = REPARTIMENTS.find(r => r.id === tabActiu);
+  document.getElementById('rep-titol').textContent = rep.nom + ' — Departament de ' + (rep.dept === 'sanitat' ? 'Sanitat' : 'Comerç');
+
+  const profs = repartimentActual().professors;
+  const cont = document.getElementById('professors-container');
+  cont.innerHTML = '';
+
+  if (profs.length === 0) {
+    cont.innerHTML = '<p style="color: var(--text-faint); font-style: italic; text-align: center; padding: 2rem;">Encara no hi ha cap professor/a. Afegeix-ne un amb el botó de sota.</p>';
+    return;
+  }
+
+  const modulsDept = modulsDelDept(rep.dept);
+
+  profs.forEach((prof, pIdx) => {
+    const limit = LIMITS[prof.jornada || 'sencera'];
+    let totalH = 0;
+    prof.assignacions = prof.assignacions || [];
+    prof.assignacions.forEach(a => {
+      let setmanesCurs = SETMANES_CURS_DEFAULT;
+      let totalMod = a.totalManual || 0;
+      if (a.tipus === 'ref' && a.grupId !== undefined && a.modIdx !== undefined) {
+        const grup = state[a.grupId];
+        if (grup && grup.modules[a.modIdx]) {
+          totalMod = grup.modules[a.modIdx].total;
+          setmanesCurs = grup.params.setmanesTotal || SETMANES_CURS_DEFAULT;
+        }
+      } else if (a.setmanesManual) {
+        setmanesCurs = a.setmanesManual;
+      }
+      a.horesSetCalc = setmanesCurs > 0 ? totalMod / setmanesCurs : 0;
+      totalH += a.horesSetCalc;
+    });
+
+    let badgeClass = 'ok', badgeText = 'OK';
+    if (prof.jornada === 'sencera') {
+      if (totalH < limit.min) { badgeClass = 'warn'; badgeText = 'Falten ' + (limit.min - totalH).toFixed(2) + ' h'; }
+      else if (totalH > limit.max) { badgeClass = 'err'; badgeText = 'Sobren ' + (totalH - limit.max).toFixed(2) + ' h'; }
+      else { badgeText = 'Dins límits (' + limit.min + '–' + limit.max + ' h)'; }
+    } else {
+      if (totalH > limit.max) { badgeClass = 'err'; badgeText = 'Sobren ' + (totalH - limit.max).toFixed(2) + ' h'; }
+      else { badgeText = 'Dins límit (≤ ' + limit.max + ' h)'; }
+    }
+
+    const card = document.createElement('div');
+    card.className = 'professor-card';
+
+    let assignacionsHTML = '';
+    if (prof.assignacions.length === 0) {
+      assignacionsHTML = '<p style="color: var(--text-faint); font-size: 13px; font-style: italic; margin: 0.5rem 0;">Encara no hi ha mòduls assignats.</p>';
+    } else {
+      assignacionsHTML = '<div class="table-wrap" style="margin-bottom: 0; box-shadow:none; border-radius:0; border:none; padding:0;"><table style="min-width:0;"><colgroup><col style="width:50%"><col style="width:13%"><col style="width:13%"><col style="width:13%"><col style="width:6%"><col style="width:5%"></colgroup><thead><tr><th>Mòdul</th><th class="right">Total h.</th><th class="right">Set./curs</th><th class="right">H./set.</th><th class="center">Tipus</th><th></th></tr></thead><tbody>';
+      prof.assignacions.forEach((a, aIdx) => {
+        let nomMod = a.nomManual || '';
+        let totalMod = a.totalManual || 0;
+        let setmanesCurs = a.setmanesManual || SETMANES_CURS_DEFAULT;
+        let tipusLabel = 'Manual';
+        let nomEditable = true;
+        if (a.tipus === 'ref' && a.grupId !== undefined && a.modIdx !== undefined) {
+          const grup = state[a.grupId];
+          const grupInfo = GRUPS.find(gg => gg.id === a.grupId);
+          if (grup && grup.modules[a.modIdx]) {
+            nomMod = grup.modules[a.modIdx].nom + ' (' + grupInfo.curt + ')';
+            totalMod = grup.modules[a.modIdx].total;
+            setmanesCurs = grup.params.setmanesTotal || SETMANES_CURS_DEFAULT;
+          } else {
+            nomMod = '⚠ Mòdul referenciat no trobat';
+          }
+          tipusLabel = 'FP';
+          nomEditable = false;
+        }
+        assignacionsHTML += '<tr>'
+          + '<td>' + (nomEditable
+              ? '<input type="text" value="' + nomMod.replace(/"/g, '&quot;') + '" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="nomManual" style="width:100%;">'
+              : '<span title="' + nomMod + '">' + nomMod + '</span>')
+          + '</td>'
+          + '<td class="right">' + (nomEditable
+              ? '<input type="number" min="0" value="' + totalMod + '" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="totalManual" style="width:75px;">'
+              : '<span>' + totalMod + '</span>')
+          + '</td>'
+          + '<td class="right">' + (nomEditable
+              ? '<input type="number" min="1" value="' + setmanesCurs + '" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="setmanesManual" style="width:65px;">'
+              : '<span>' + setmanesCurs + '</span>')
+          + '</td>'
+          + '<td class="right" style="font-weight:500; color: var(--accent-text);">' + a.horesSetCalc.toFixed(2) + '</td>'
+          + '<td class="center"><span class="badge ' + (a.tipus === 'ref' ? 'ok' : 'warn') + '" style="font-size:11px;">' + tipusLabel + '</span></td>'
+          + '<td class="center"><button class="btn-icon" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="delAssig">✕</button></td>'
+          + '</tr>';
+      });
+      assignacionsHTML += '<tr style="border-top:2px solid var(--border-strong); font-weight:500;"><td>Total</td><td></td><td></td><td class="right" style="color: var(--accent-text);">' + totalH.toFixed(2) + '</td><td></td><td></td></tr>';
+      assignacionsHTML += '</tbody></table></div>';
+    }
+
+    // Desplegable de mòduls disponibles
+    let optsHTML = '<option value="">— Tria un mòdul FP del departament —</option>';
+    modulsDept.forEach(m => {
+      optsHTML += '<option value="' + m.grupId + '|' + m.idx + '">' + m.grupCurt + ' · ' + m.nom + ' (' + m.total + 'h)</option>';
+    });
+
+    card.innerHTML =
+      '<div class="professor-header">'
+      + '<input type="text" value="' + (prof.nom || '').replace(/"/g, '&quot;') + '" placeholder="Nom del professor/a" data-pidx="' + pIdx + '" data-camp="nom">'
+      + '<select data-pidx="' + pIdx + '" data-camp="jornada">'
+      + '<option value="sencera"' + ((prof.jornada || 'sencera') === 'sencera' ? ' selected' : '') + '>Jornada sencera (18–21 h)</option>'
+      + '<option value="mitja"' + (prof.jornada === 'mitja' ? ' selected' : '') + '>Mitja jornada (≤ 9 h)</option>'
+      + '</select>'
+      + '<span style="font-weight:500; font-size:15px;">' + totalH.toFixed(2) + ' h/set.</span>'
+      + '<span class="badge ' + badgeClass + '">' + badgeText + '</span>'
+      + '<button class="btn-icon" data-pidx="' + pIdx + '" data-camp="delProf" title="Eliminar professor/a">✕</button>'
+      + '</div>'
+      + assignacionsHTML
+      + '<div class="add-mod-row">'
+      + '<select data-pidx="' + pIdx + '" data-camp="selectMod">' + optsHTML + '</select>'
+      + '<button class="btn" data-pidx="' + pIdx + '" data-camp="addFromSelect">+ Afegir FP</button>'
+      + '<button class="btn" data-pidx="' + pIdx + '" data-camp="addManual">+ Afegir altre (ESO, etc.)</button>'
+      + '</div>';
+
+    cont.appendChild(card);
+  });
+
+  // Listeners
+  cont.querySelectorAll('input, select, button').forEach(el => {
+    const pidx = parseInt(el.dataset.pidx);
+    const aidx = parseInt(el.dataset.aidx);
+    const camp = el.dataset.camp;
+    if (isNaN(pidx)) return;
+    const prof = repartimentActual().professors[pidx];
+    if (!prof) return;
+
+    if (camp === 'nom') el.addEventListener('change', e => { prof.nom = e.target.value; desar(); render(); });
+    else if (camp === 'jornada') el.addEventListener('change', e => { prof.jornada = e.target.value; desar(); render(); });
+    else if (camp === 'delProf') el.addEventListener('click', () => {
+      if (confirm('Eliminar el professor/a "' + (prof.nom || 'sense nom') + '"?')) {
+        repartimentActual().professors.splice(pidx, 1); desar(); render();
+      }
+    });
+    else if (camp === 'addFromSelect') el.addEventListener('click', () => {
+      const sel = cont.querySelector('select[data-pidx="' + pidx + '"][data-camp="selectMod"]');
+      if (!sel.value) return;
+      const parts = sel.value.split('|');
+      prof.assignacions = prof.assignacions || [];
+      prof.assignacions.push({ tipus: 'ref', grupId: parts[0], modIdx: parseInt(parts[1]) });
+      desar(); render();
+    });
+    else if (camp === 'addManual') el.addEventListener('click', () => {
+      prof.assignacions = prof.assignacions || [];
+      prof.assignacions.push({ tipus: 'manual', nomManual: 'Nou mòdul', totalManual: 90, setmanesManual: SETMANES_CURS_DEFAULT });
+      desar(); render();
+    });
+    else if (!isNaN(aidx) && prof.assignacions[aidx]) {
+      const a = prof.assignacions[aidx];
+      if (camp === 'nomManual') el.addEventListener('change', e => { a.nomManual = e.target.value; desar(); render(); });
+      else if (camp === 'totalManual') el.addEventListener('change', e => { a.totalManual = Math.max(0, parseFloat(e.target.value) || 0); desar(); render(); });
+      else if (camp === 'setmanesManual') el.addEventListener('change', e => { a.setmanesManual = Math.max(1, parseFloat(e.target.value) || SETMANES_CURS_DEFAULT); desar(); render(); });
+      else if (camp === 'delAssig') el.addEventListener('click', () => { prof.assignacions.splice(aidx, 1); desar(); render(); });
+    }
+  });
+}
+
+function render() {
+  renderTabs();
+  if (esTabRepartiment(tabActiu)) renderVistaRepartiment();
+  else renderVistaGrup();
+}
+
+// ========== EVENTS ==========
+function bindEvents() {
+  const map = [['setmanes-total', 'setmanesTotal'], ['hores-setmanals', 'horesSetmanals'], ['hores-fempo', 'horesFempo'], ['hores-dia', 'horesDia']];
+  map.forEach(arr => {
+    const id = arr[0], key = arr[1];
+    document.getElementById(id).addEventListener('input', e => {
+      if (esTabRepartiment(tabActiu)) return;
+      grupActual().params[key] = parseFloat(e.target.value);
+      document.getElementById(id + '-val').textContent = e.target.value;
+      desar(); render();
+    });
+  });
+
+  document.getElementById('toggle-arrodonir').addEventListener('click', () => {
+    prefs.arrodonir = !prefs.arrodonir; desarPrefs(); render();
+  });
+
+  document.getElementById('add-modul').addEventListener('click', () => {
+    grupActual().modules.push({ nom: 'Nou mòdul', total: 100, dualitza: true, fempoManual: null });
+    desar(); render();
+  });
+
+  document.getElementById('reset-fempo').addEventListener('click', () => {
+    grupActual().modules.forEach(m => m.fempoManual = null); desar(); render();
+  });
+
+  document.getElementById('reset-grup').addEventListener('click', () => {
+    if (confirm('Buidar tots els mòduls del grup?')) {
+      grupActual().modules = []; grupActual().params = Object.assign({}, PARAMS_DEFAULT);
+      desar(); render();
+    }
+  });
+
+  document.getElementById('add-professor').addEventListener('click', () => {
+    repartimentActual().professors.push({ nom: 'Nou professor/a', jornada: 'sencera', assignacions: [] });
+    desar(); render();
+  });
+
+  document.getElementById('exportar').addEventListener('click', () => {
+    const data = { exportat: new Date().toISOString(), grups: {}, repartiments: {} };
+    GRUPS.forEach(g => {
+      const grup = state[g.id]; const p = grup.params;
+      const horesSetFempo = p.horesDia * 5;
+      const setCentre = p.setmanesTotal - (horesSetFempo > 0 ? p.horesFempo / horesSetFempo : 0);
+      data.grups[g.nom] = {
+        params: p,
+        modules: grup.modules.map(m => {
+          const fc = m.fempoCalc !== undefined ? m.fempoCalc : 0;
+          const hc = m.total - fc;
+          const hs = setCentre > 0 ? hc / setCentre : 0;
+          return { nom: m.nom, total: m.total, dualitza: m.dualitza, horesFempo: fc, horesCentre: hc, horesSetmanalsCentre: +hs.toFixed(3), horesSetmanalsLectives: Math.ceil(hs) };
+        })
+      };
+    });
+    REPARTIMENTS.forEach(r => { data.repartiments[r.nom] = repartiments[r.id]; });
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'fempo-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+    URL.revokeObjectURL(url);
+  });
+}
+
+// ========== ARRENCADA ==========
+(async function() {
+  bindEvents();
+  await carregarDades();
+  render();
+  mostrarDesat('saved');
+})();
+</script>
+</body>
+</html>
