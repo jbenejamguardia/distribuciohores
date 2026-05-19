@@ -451,7 +451,7 @@ function desar() {
 function esTabRepartiment(tabId) { return REPARTIMENTS.some(r => r.id === tabId); }
 function grupActual() { return state[tabActiu]; }
 function repartimentActual() { return repartiments[tabActiu]; }
-function fmt(n) { if (prefs.arrodonir) return Math.ceil(n); return n.toFixed(2); }
+function fmt(n) { if (prefs.arrodonir) return Math.round(n); return n.toFixed(2); }
 
 // ========== CÀLCUL FEMPO ==========
 function calcularFempo(grupId) {
@@ -532,7 +532,7 @@ function escriureParams() {
   const toggle = document.getElementById('toggle-arrodonir');
   toggle.classList.toggle('on', prefs.arrodonir);
   toggle.setAttribute('aria-checked', prefs.arrodonir);
-  document.getElementById('toggle-label').textContent = prefs.arrodonir ? 'Arrodonir a enter superior' : 'Mostrar decimals (2)';
+  document.getElementById('toggle-label').textContent = prefs.arrodonir ? 'Arrodonir a enter més proper' : 'Mostrar decimals (2)';
   document.getElementById('th-hset').textContent = prefs.arrodonir ? 'H./set. lect.' : 'H./set. centre';
 }
 
@@ -565,7 +565,7 @@ function renderVistaGrup() {
   g.modules.forEach((m, i) => {
     const horesCentre = m.total - m.fempoCalc;
     const horesSet = setCentre > 0 ? horesCentre / setCentre : 0;
-    const horesLect = Math.ceil(horesSet);
+    const horesLect = Math.round(horesSet);
     totHores += m.total; totFempo += m.fempoCalc; totCentre += horesCentre; totSet += horesSet; totLect += horesLect;
 
     const esManual = m.fempoManual !== null && m.fempoManual !== undefined;
@@ -621,8 +621,19 @@ function renderVistaGrup() {
   const diff = totSet - g.params.horesSetmanals;
   if (g.modules.length === 0) { validacio.className = 'validacio warn'; validacio.innerHTML = 'Encara no hi ha mòduls.'; }
   else if (Math.abs(diff) < 0.05) { validacio.className = 'validacio ok'; validacio.innerHTML = '✓ Quadra perfectament: ' + totSet.toFixed(2) + ' h/set.'; }
-  else if (diff > 0) { validacio.className = 'validacio warn'; validacio.innerHTML = '⚠ Sobren ' + diff.toFixed(2) + ' h/set.'; }
-  else { validacio.className = 'validacio err'; validacio.innerHTML = '⚠ Falten ' + Math.abs(diff).toFixed(2) + ' h/set.'; }
+  else if (Math.abs(diff) < 0.5) { validacio.className = 'validacio ok'; validacio.innerHTML = '✓ Quadra dins del marge d\'arrodoniment: ' + totSet.toFixed(2) + ' h/set. (diferència de ' + Math.abs(diff).toFixed(2) + ' h).'; }
+  else if (diff > 0) {
+    validacio.className = 'validacio warn';
+    validacio.innerHTML = '⚠ <strong>Sobren ' + diff.toFixed(2) + ' h/set.</strong> ' +
+      'La suma d\'hores setmanals dels mòduls al centre (' + totSet.toFixed(2) + ' h) és més gran que l\'horari de l\'alumnat (' + g.params.horesSetmanals + ' h/set.). ' +
+      'No hi caben totes les hores en l\'horari setmanal. Cal <strong>traspassar més hores a FEMPO</strong> (perquè es facin a l\'empresa).';
+  }
+  else {
+    validacio.className = 'validacio err';
+    validacio.innerHTML = '⚠ <strong>Falten ' + Math.abs(diff).toFixed(2) + ' h/set.</strong> ' +
+      'La suma d\'hores setmanals dels mòduls al centre (' + totSet.toFixed(2) + ' h) és menor que l\'horari de l\'alumnat (' + g.params.horesSetmanals + ' h/set.). ' +
+      'L\'horari té buits que no estan coberts per cap mòdul. Cal <strong>reduir les hores de FEMPO</strong> (perquè es facin més hores al centre).';
+  }
 }
 
 // ========== RENDER VISTA REPARTIMENT ==========
@@ -900,7 +911,7 @@ function bindEvents() {
           const fc = m.fempoCalc !== undefined ? m.fempoCalc : 0;
           const hc = m.total - fc;
           const hs = setCentre > 0 ? hc / setCentre : 0;
-          return { nom: m.nom, total: m.total, dualitza: m.dualitza, horesFempo: fc, horesCentre: hc, horesSetmanalsCentre: +hs.toFixed(3), horesSetmanalsLectives: Math.ceil(hs) };
+          return { nom: m.nom, total: m.total, dualitza: m.dualitza, horesFempo: fc, horesCentre: hc, horesSetmanalsCentre: +hs.toFixed(3), horesSetmanalsLectives: Math.round(hs) };
         })
       };
     });
