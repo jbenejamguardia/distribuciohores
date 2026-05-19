@@ -235,7 +235,8 @@
 
     <div class="actions">
       <button class="btn btn-primary" id="add-modul">+ Afegir mòdul</button>
-      <button class="btn" id="reset-fempo">Repartiment FEMPO automàtic</button>
+      <button class="btn" id="quadrar-auto" title="Calcula automàticament les hores de FEMPO necessàries perquè la suma d'hores setmanals quadri exactament amb les hores d'horari, i reparteix proporcionalment entre els mòduls que dualitzen">⚡ Quadrar automàticament</button>
+      <button class="btn" id="reset-fempo" title="Esborra els valors manuals de FEMPO i torna al repartiment proporcional automàtic">Tornar a auto</button>
       <button class="btn" id="reset-grup">Buidar grup</button>
     </div>
 
@@ -276,14 +277,14 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ========== CONSTANTS ==========
 const GRUPS = [
-  { id: 'gb1', nom: '1r GB Serveis Comercials', curt: '1r GB', dept: 'comerc' },
-  { id: 'gb2', nom: '2n GB Serveis Comercials', curt: '2n GB', dept: 'comerc' },
-  { id: 'cm-ac1', nom: '1r CFGM Activitats Comercials', curt: '1r CM AC', dept: 'comerc' },
-  { id: 'cm-ac2', nom: '2n CFGM Activitats Comercials', curt: '2n CM AC', dept: 'comerc' },
-  { id: 'cm-fp1', nom: '1r CFGM Farmàcia i Parafarmàcia', curt: '1r CM FP', dept: 'sanitat' },
-  { id: 'cm-fp2', nom: '2n CFGM Farmàcia i Parafarmàcia', curt: '2n CM FP', dept: 'sanitat' },
-  { id: 'cs-mp1', nom: '1r CFGS Màrqueting i Publicitat', curt: '1r CS MP', dept: 'comerc' },
-  { id: 'cs-mp2', nom: '2n CFGS Màrqueting i Publicitat', curt: '2n CS MP', dept: 'comerc' }
+  { id: 'gb1', nom: '1r GB Serveis Comercials (COM11A)', curt: 'COM11A', dept: 'comerc' },
+  { id: 'gb2', nom: '2n GB Serveis Comercials (COM11B)', curt: 'COM11B', dept: 'comerc' },
+  { id: 'cm-ac1', nom: '1r GM Activitats Comercials (COM21A)', curt: 'COM21A', dept: 'comerc' },
+  { id: 'cm-ac2', nom: '2n GM Activitats Comercials (COM21B)', curt: 'COM21B', dept: 'comerc' },
+  { id: 'cm-fp1', nom: '1r GM Farmàcia i Parafarmàcia (SAN21A)', curt: 'SAN21A', dept: 'sanitat' },
+  { id: 'cm-fp2', nom: '2n GM Farmàcia i Parafarmàcia (SAN21B)', curt: 'SAN21B', dept: 'sanitat' },
+  { id: 'cs-mp1', nom: '1r GS Màrqueting i Publicitat (COM31A)', curt: 'COM31A', dept: 'comerc' },
+  { id: 'cs-mp2', nom: '2n GS Màrqueting i Publicitat (COM31B)', curt: 'COM31B', dept: 'comerc' }
 ];
 
 const REPARTIMENTS = [
@@ -291,7 +292,21 @@ const REPARTIMENTS = [
   { id: 'rep-comerc', nom: 'Repartiment Comerç 26/27', curt: 'Rep. Comerç', dept: 'comerc' }
 ];
 
-const PARAMS_DEFAULT = { setmanesTotal: 32, horesSetmanals: 30, horesFempo: 120, horesDia: 6 };
+const PARAMS_DEFAULT_GB = { setmanesTotal: 32, horesSetmanals: 30, horesFempo: 120, horesDia: 6 };
+const PARAMS_DEFAULT_GM_GS = { setmanesTotal: 32, horesSetmanals: 31, horesFempo: 120, horesDia: 6 };
+
+// Retorna els paràmetres per defecte segons el tipus de grup
+function paramsDefaultPerGrup(grupId) {
+  // Grau Bàsic (gb1, gb2) → 30 h/setmana
+  // Resta (Grau Mitjà i Grau Superior) → 31 h/setmana
+  if (grupId === 'gb1' || grupId === 'gb2') {
+    return Object.assign({}, PARAMS_DEFAULT_GB);
+  }
+  return Object.assign({}, PARAMS_DEFAULT_GM_GS);
+}
+
+// Per compatibilitat (usat en algun lloc del codi)
+const PARAMS_DEFAULT = PARAMS_DEFAULT_GM_GS;
 const SETMANES_CURS_DEFAULT = 32;
 const LIMITS = {
   sencera: { min: 18, max: 21 },
@@ -341,12 +356,12 @@ async function carregarDades() {
     const saved = (grupsData || []).find(d => d.grup_id === g.id);
     if (saved) {
       state[g.id] = {
-        params: saved.params || Object.assign({}, PARAMS_DEFAULT),
+        params: saved.params || paramsDefaultPerGrup(g.id),
         modules: saved.modules || []
       };
     } else {
       state[g.id] = {
-        params: Object.assign({}, PARAMS_DEFAULT),
+        params: paramsDefaultPerGrup(g.id),
         modules: g.id === 'cm-ac1' ? JSON.parse(JSON.stringify(EXEMPLE_AC1)) : []
       };
       desarGrup(g.id, true);
@@ -599,7 +614,7 @@ function renderVistaGrup() {
   document.getElementById('t-fempo').textContent = totFempo;
   document.getElementById('t-centre').textContent = totCentre;
   document.getElementById('t-set').textContent = prefs.arrodonir ? totLect : totSet.toFixed(2);
-  document.getElementById('suma-set').textContent = fmt(totSet);
+  document.getElementById('suma-set').textContent = prefs.arrodonir ? totLect : totSet.toFixed(2);
   document.getElementById('lectives').textContent = totLect;
 
   const validacio = document.getElementById('validacio');
@@ -806,9 +821,64 @@ function bindEvents() {
     grupActual().modules.forEach(m => m.fempoManual = null); desar(); render();
   });
 
+  document.getElementById('quadrar-auto').addEventListener('click', () => {
+    const g = grupActual();
+    if (g.modules.length === 0) {
+      alert('Primer afegeix mòduls al grup.');
+      return;
+    }
+    const dualitzen = g.modules.filter(m => m.dualitza);
+    if (dualitzen.length === 0) {
+      alert('Cap mòdul està marcat com a dualitzable. Marca el "Dual." als mòduls que vagin a FEMPO.');
+      return;
+    }
+
+    const H = g.modules.reduce((s, m) => s + m.total, 0); // hores totals curs
+    const S = g.params.setmanesTotal;
+    const Hset = g.params.horesSetmanals;
+    const Hdia = g.params.horesDia;
+    const Hsf = Hdia * 5;
+
+    // Comprovacions
+    if (Hsf <= Hset) {
+      alert('Les hores setmanals de FEMPO (' + Hsf + 'h) han de ser MÉS GRANS que les hores setmanals d\'horari (' + Hset + 'h) perquè la fórmula tingui solució. Augmenta les hores diàries de FEMPO.');
+      return;
+    }
+
+    // Fórmula: F = Hsf × (H - Hset×S) / (Hsf - Hset)
+    let F_optim = Hsf * (H - Hset * S) / (Hsf - Hset);
+
+    // Comprovacions de viabilitat
+    if (F_optim < 0) {
+      alert('Amb aquesta configuració no calen FEMPO: les hores totals del curs (' + H + 'h) ja són menors que ' + (Hset * S) + 'h. Reduïx les hores d\'horari o afegeix més hores als mòduls.');
+      return;
+    }
+    const horesTotalsDual = dualitzen.reduce((s, m) => s + m.total, 0);
+    if (F_optim > horesTotalsDual) {
+      alert('Les FEMPO necessàries (' + F_optim.toFixed(1) + 'h) superen el total dels mòduls dualitzables (' + horesTotalsDual + 'h). Marca més mòduls com a dualitzables o canvia altres paràmetres.');
+      return;
+    }
+
+    // Arrodonim a múltiples de 5 i comprovem el límit del slider
+    let F_final = Math.round(F_optim / 5) * 5;
+    F_final = Math.max(0, Math.min(400, F_final));
+
+    if (F_final < 100) {
+      const continuar = confirm('Les FEMPO calculades són ' + F_final + ' h, menys del mínim recomanat de 100 h. Vols aplicar-ho igualment?');
+      if (!continuar) return;
+    }
+
+    // Aplica els canvis
+    g.params.horesFempo = F_final;
+    g.modules.forEach(m => m.fempoManual = null); // tot al càlcul automàtic
+
+    desar();
+    render();
+  });
+
   document.getElementById('reset-grup').addEventListener('click', () => {
     if (confirm('Buidar tots els mòduls del grup?')) {
-      grupActual().modules = []; grupActual().params = Object.assign({}, PARAMS_DEFAULT);
+      grupActual().modules = []; grupActual().params = paramsDefaultPerGrup(tabActiu);
       desar(); render();
     }
   });
