@@ -566,11 +566,36 @@ function renderVistaGrup() {
     tbody.appendChild(tr);
   }
 
-  let totHores = 0, totFempo = 0, totCentre = 0, totSet = 0, totLect = 0, totCons = 0, hiHaCons = false;
-  g.modules.forEach((m, i) => {
+  // Primera passada: calcular tots els valors reals
+  const calculats = g.modules.map(m => {
     const horesCentre = m.total - m.fempoCalc;
     const horesSet = setCentre > 0 ? horesCentre / setCentre : 0;
-    const horesLect = Math.round(horesSet);
+    return { horesCentre, horesSet };
+  });
+
+  // Calcular arrodoniment compensat (mètode dels grans residus)
+  // Objectiu: que la suma dels valors arrodonits coincideixi amb l'arrodoniment de la suma real
+  const totSetReal = calculats.reduce((s, c) => s + c.horesSet, 0);
+  const objectiu = Math.round(totSetReal);
+  const arrodonits = calculats.map((c, i) => ({
+    idx: i,
+    base: Math.floor(c.horesSet),
+    residu: c.horesSet - Math.floor(c.horesSet),
+    valor: Math.floor(c.horesSet)
+  }));
+  const sumaBase = arrodonits.reduce((s, a) => s + a.base, 0);
+  const perRepartir = objectiu - sumaBase;
+  // Ordenem per residu descendent i sumem +1 als perRepartir mòduls amb major residu
+  const ordenats = [...arrodonits].sort((a, b) => b.residu - a.residu);
+  for (let k = 0; k < perRepartir && k < ordenats.length; k++) {
+    arrodonits[ordenats[k].idx].valor = ordenats[k].base + 1;
+  }
+
+  let totHores = 0, totFempo = 0, totCentre = 0, totSet = 0, totLect = 0, totCons = 0, hiHaCons = false;
+  g.modules.forEach((m, i) => {
+    const horesCentre = calculats[i].horesCentre;
+    const horesSet = calculats[i].horesSet;
+    const horesLect = arrodonits[i].valor;
     totHores += m.total; totFempo += m.fempoCalc; totCentre += horesCentre; totSet += horesSet; totLect += horesLect;
     if (m.consHores !== null && m.consHores !== undefined && m.consHores !== '') { totCons += parseFloat(m.consHores) || 0; hiHaCons = true; }
 
