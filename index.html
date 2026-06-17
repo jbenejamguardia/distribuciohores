@@ -139,6 +139,7 @@
   .add-mod-row select { flex: 1; min-width: 250px; }
 
   /* Promoció */
+  .btn-sm { padding: 3px 10px; font-size: 12px; }
   .promo-pct { font-size: 40px; font-weight: 500; line-height: 1; }
   .promo-pct.ok { color: var(--success-text); }
   .promo-pct.mid { color: var(--warning-text); }
@@ -421,8 +422,14 @@ function esTabPromocio(tabId) { return tabId === PROMO_TAB; }
 function esGrauBasic(grupId) { return !!grupId && grupId.indexOf('gb') === 0; }
 function promoEsAmbitPerDefecte(nom) { return /comunicaci|ci[èe]ncies|àmbit|ambit/i.test(nom || ''); }
 function promoGetMarks(grupId) {
-  if (!promoMarks[grupId]) promoMarks[grupId] = { failed: {}, tipus: {} };
-  return promoMarks[grupId];
+  if (!promoMarks[grupId]) promoMarks[grupId] = { failed: {}, tipus: {}, hores: {}, removed: {} };
+  const m = promoMarks[grupId];
+  m.failed = m.failed || {}; m.tipus = m.tipus || {}; m.hores = m.hores || {}; m.removed = m.removed || {};
+  return m;
+}
+function promoHoresDe(grupId, i, base) {
+  const ov = promoGetMarks(grupId).hores[i];
+  return (ov !== undefined && ov !== null && ov !== '') ? (parseFloat(ov) || 0) : base;
 }
 function promoTipusDe(grupId, i) {
   const m = promoGetMarks(grupId);
@@ -1111,8 +1118,8 @@ function renderVistaPromocio() {
     : "Promociona qui hagi superat el <strong>65&nbsp;% o més</strong> de la càrrega lectiva anual. Per davall, el <strong>50&nbsp;%</strong> marca si conserva la reserva de plaça o ha de tornar al procés d'admissió.";
 
   document.getElementById('promo-nota').innerHTML = fpb
-    ? "El 20&nbsp;% es calcula sobre la suma d'hores setmanals dels mòduls (les mateixes que la pestanya d'hores). Comprova que cada mòdul estigui ben classificat com a <strong>Professional</strong> o <strong>Àmbit</strong>."
-    : "El càlcul del 65&nbsp;% i del 50&nbsp;% es fa sobre les <strong>hores anuals</strong> dels mòduls d'aquest grup. No es desa res: és un càlcul ràpid.";
+    ? "El 20&nbsp;% es calcula sobre la suma d'hores setmanals dels mòduls. Pots <strong>editar les hores setmanals</strong> de cada mòdul i <strong>excloure'n qualsevol</strong> amb la ✕ (p. ex. la Tutoria). Comprova també que cada mòdul estigui ben classificat com a <strong>Professional</strong> o <strong>Àmbit</strong>. Tots aquests ajustos són locals: no es desen."
+    : "El càlcul del 65&nbsp;% i del 50&nbsp;% es fa sobre les <strong>hores anuals</strong>. Pots editar-les i <strong>excloure mòduls</strong> amb la ✕ per a aquest càlcul. Tots aquests ajustos són locals: no es desen.";
 
   const resum = document.getElementById('promo-resum');
   const content = document.getElementById('promo-content');
@@ -1129,15 +1136,40 @@ function renderVistaPromocio() {
   else renderPromoCicle(g, marks, resum, content);
 }
 
-function promoBindFailed(content) {
+function promoBindRow(content) {
   content.querySelectorAll('input[type="checkbox"][data-pi]').forEach(cb => {
     cb.addEventListener('change', e => { promoGetMarks(promoSel).failed[+e.target.dataset.pi] = e.target.checked; render(); });
   });
+  content.querySelectorAll('input[data-hi]').forEach(inp => {
+    inp.addEventListener('change', e => {
+      const i = +e.target.dataset.hi, v = e.target.value;
+      const m = promoGetMarks(promoSel);
+      if (v === '' || v === null) delete m.hores[i];
+      else m.hores[i] = Math.max(0, parseFloat(v) || 0);
+      render();
+    });
+  });
+  content.querySelectorAll('button[data-ri]').forEach(b => {
+    b.addEventListener('click', e => { promoGetMarks(promoSel).removed[+e.currentTarget.dataset.ri] = true; render(); });
+  });
+  content.querySelectorAll('select[data-ti]').forEach(s => {
+    s.addEventListener('change', e => { promoGetMarks(promoSel).tipus[+e.target.dataset.ti] = e.target.value; render(); });
+  });
+  const restore = content.querySelector('#promo-restore');
+  if (restore) restore.addEventListener('click', () => { promoGetMarks(promoSel).removed = {}; render(); });
+}
+
+function promoRestoreBar(marks) {
+  const n = Object.keys(marks.removed).filter(k => marks.removed[k]).length;
+  if (!n) return '';
+  return '<div style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">' + n + ' mòdul' + (n > 1 ? 's' : '') + ' exclòs' + (n > 1 ? 'os' : '') + ' del càlcul. <button id="promo-restore" class="btn btn-sm" style="margin-left: 6px;">Restaurar</button></div>';
 }
 
 function renderPromoCicle(g, marks, resum, content) {
-  const totalAny = g.modules.reduce((s, m) => s + (+m.total || 0), 0);
-  const failAny = g.modules.reduce((s, m, i) => s + (marks.failed[i] ? (+m.total || 0) : 0), 0);
+  const idxs = g.modules.map((m, i) => i).filter(i => !marks.removed[i]);
+  const horaDe = i => promoHoresDe(promoSel, i, +g.modules[i].total || 0);
+  const totalAny = idxs.reduce((s, i) => s + horaDe(i), 0);
+  const failAny = idxs.reduce((s, i) => s + (marks.failed[i] ? horaDe(i) : 0), 0);
   const passAny = totalAny - failAny;
   const frac = totalAny > 0 ? passAny / totalAny : 0;
   const need65 = Math.ceil(totalAny * PROMO_LLINDAR_PROMO);
@@ -1153,25 +1185,28 @@ function renderPromoCicle(g, marks, resum, content) {
     promoCard('Mínim 65%', promoFmt(need65) + ' h') +
     promoCard('% superat', pctTxt + ' %');
 
-  const rows = g.modules.map((m, i) => {
+  const rows = idxs.map(i => {
+    const m = g.modules[i];
     const failed = !!marks.failed[i];
     return '<tr' + (failed ? ' style="background: var(--danger-soft);"' : '') + '>'
       + '<td' + (failed ? ' style="color: var(--danger-text); text-decoration: line-through;"' : '') + '>' + (m.nom || '—') + '</td>'
-      + '<td class="right">' + promoFmt(+m.total || 0) + '</td>'
+      + '<td class="right"><input type="number" min="0" step="5" value="' + horaDe(i) + '" data-hi="' + i + '" style="width: 80px;"></td>'
       + '<td class="center"><input type="checkbox" data-pi="' + i + '"' + (failed ? ' checked' : '') + '></td>'
+      + '<td class="center"><button class="btn-icon" data-ri="' + i + '" title="Excloure del càlcul">✕</button></td>'
       + '</tr>';
   }).join('');
 
   content.innerHTML =
-    '<div class="table-wrap"><table style="min-width: 0;"><colgroup><col style="width:64%"><col style="width:22%"><col style="width:14%"></colgroup>'
-    + '<thead><tr><th>Mòdul</th><th class="right">H. anuals</th><th class="center">Suspès</th></tr></thead>'
+    '<div class="table-wrap"><table style="min-width: 0;"><colgroup><col style="width:58%"><col style="width:22%"><col style="width:12%"><col style="width:8%"></colgroup>'
+    + '<thead><tr><th>Mòdul</th><th class="right">H. anuals</th><th class="center">Suspès</th><th></th></tr></thead>'
     + '<tbody>' + rows + '</tbody></table></div>'
+    + promoRestoreBar(marks)
     + '<div class="promo-gauge"><div class="pf ' + cls + '" style="width:' + Math.min(100, frac * 100) + '%"></div>'
     + '<div class="pm" style="left:50%"><b>50%</b></div><div class="pm" style="left:65%"><b>65%</b></div></div>'
     + '<div class="promo-gauge-scale"><span>0%</span><span>100%</span></div>'
     + promoVerdictCicle(cls, frac, passAny, need65, need50);
 
-  promoBindFailed(content);
+  promoBindRow(content);
 }
 
 function promoVerdictCicle(cls, frac, passAny, need65, need50) {
@@ -1191,11 +1226,13 @@ function promoVerdictCicle(cls, frac, passAny, need65, need50) {
 
 function renderPromoFpb(g, marks, resum, content) {
   const arr = calculaArrodonitsGrup(promoSel);
-  const weekly = g.modules.map((m, i) => (arr[i] ? arr[i].horesSet : 0));
-  const totalW = weekly.reduce((s, w) => s + w, 0);
-  const pendProf = g.modules.reduce((s, m, i) => s + ((promoTipusDe(promoSel, i) === 'prof' && marks.failed[i]) ? weekly[i] : 0), 0);
-  const ambitsTotal = g.modules.filter((m, i) => promoTipusDe(promoSel, i) === 'amb').length;
-  const ambitsPass = g.modules.filter((m, i) => promoTipusDe(promoSel, i) === 'amb' && !marks.failed[i]).length;
+  const idxs = g.modules.map((m, i) => i).filter(i => !marks.removed[i]);
+  const setBase = i => (arr[i] ? arr[i].horesSet : 0);
+  const horaDe = i => promoHoresDe(promoSel, i, setBase(i));
+  const totalW = idxs.reduce((s, i) => s + horaDe(i), 0);
+  const pendProf = idxs.reduce((s, i) => s + ((promoTipusDe(promoSel, i) === 'prof' && marks.failed[i]) ? horaDe(i) : 0), 0);
+  const ambitsTotal = idxs.filter(i => promoTipusDe(promoSel, i) === 'amb').length;
+  const ambitsPass = idxs.filter(i => promoTipusDe(promoSel, i) === 'amb' && !marks.failed[i]).length;
   const fracPend = totalW > 0 ? pendProf / totalW : 0;
   const condA = totalW > 0 && fracPend <= PROMO_FPB_MAX_PEND;
   const condB = ambitsPass >= 1;
@@ -1209,29 +1246,29 @@ function renderPromoFpb(g, marks, resum, content) {
     promoCard('% pendent', dec(fracPend * 100) + ' %') +
     promoCard('Àmbits superats', ambitsPass + '/' + ambitsTotal);
 
-  const rows = g.modules.map((m, i) => {
+  const rows = idxs.map(i => {
+    const m = g.modules[i];
     const failed = !!marks.failed[i];
     const tip = promoTipusDe(promoSel, i);
     return '<tr' + (failed ? ' style="background: var(--danger-soft);"' : '') + '>'
       + '<td' + (failed ? ' style="color: var(--danger-text); text-decoration: line-through;"' : '') + '>' + (m.nom || '—') + '</td>'
       + '<td><select data-ti="' + i + '"><option value="prof"' + (tip === 'prof' ? ' selected' : '') + '>Professional</option><option value="amb"' + (tip === 'amb' ? ' selected' : '') + '>Àmbit no prof.</option></select></td>'
-      + '<td class="right">' + dec(weekly[i]) + '</td>'
+      + '<td class="right"><input type="number" min="0" step="0.5" value="' + (Math.round(horaDe(i) * 100) / 100) + '" data-hi="' + i + '" style="width: 70px;"></td>'
       + '<td class="center"><input type="checkbox" data-pi="' + i + '"' + (failed ? ' checked' : '') + '></td>'
+      + '<td class="center"><button class="btn-icon" data-ri="' + i + '" title="Excloure del càlcul">✕</button></td>'
       + '</tr>';
   }).join('');
 
   content.innerHTML =
-    '<div class="table-wrap"><table style="min-width: 0;"><colgroup><col style="width:44%"><col style="width:26%"><col style="width:16%"><col style="width:14%"></colgroup>'
-    + '<thead><tr><th>Mòdul</th><th>Tipus</th><th class="right">H./set.</th><th class="center">Pendent</th></tr></thead>'
+    '<div class="table-wrap"><table style="min-width: 0;"><colgroup><col style="width:40%"><col style="width:24%"><col style="width:16%"><col style="width:12%"><col style="width:8%"></colgroup>'
+    + '<thead><tr><th>Mòdul</th><th>Tipus</th><th class="right">H./set.</th><th class="center">Pendent</th><th></th></tr></thead>'
     + '<tbody>' + rows + '</tbody></table></div>'
+    + promoRestoreBar(marks)
     + '<div class="promo-cond ' + (condA ? 'met' : 'unmet') + '"><div class="pc-i">' + (condA ? '✓' : '✕') + '</div><div class="pc-b"><strong>Mòduls professionals pendents ≤ 20% de l\'horari setmanal</strong><span>' + (totalW > 0 ? (dec(pendProf) + ' h pendents de ' + dec(totalW) + ' h = ' + dec(fracPend * 100) + ' % (límit 20&nbsp;%)') : 'Sense hores setmanals.') + '</span></div></div>'
     + '<div class="promo-cond ' + (condB ? 'met' : 'unmet') + '"><div class="pc-i">' + (condB ? '✓' : '✕') + '</div><div class="pc-b"><strong>Com a mínim un àmbit no professional superat</strong><span>' + (ambitsTotal === 0 ? 'Cap mòdul marcat com a àmbit. Classifica\'ls a la columna Tipus.' : (ambitsPass + ' de ' + ambitsTotal + ' àmbits superats.')) + '</span></div></div>'
     + promoVerdictFpb(ok, condA, condB);
 
-  promoBindFailed(content);
-  content.querySelectorAll('select[data-ti]').forEach(s => {
-    s.addEventListener('change', e => { promoGetMarks(promoSel).tipus[+e.target.dataset.ti] = e.target.value; render(); });
-  });
+  promoBindRow(content);
 }
 
 function promoVerdictFpb(ok, condA, condB) {
