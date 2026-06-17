@@ -43,6 +43,9 @@
   .tab.rep { color: var(--purple-text); }
   .tab.rep:hover { background: var(--purple-soft); }
   .tab.rep.active { color: var(--purple-text); background: var(--purple-soft); border-bottom-color: var(--purple); }
+  .tab.promo { color: var(--success-text); }
+  .tab.promo:hover { background: var(--success-soft); }
+  .tab.promo.active { color: var(--success-text); background: var(--success-soft); border-bottom-color: var(--success); font-weight: 500; }
   .tab-separator { width: 1px; background: var(--border); margin: 0 4px; align-self: stretch; }
 
   .params { background: var(--surface-2); border-radius: var(--radius-lg); padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
@@ -135,10 +138,38 @@
   .add-mod-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--border); }
   .add-mod-row select { flex: 1; min-width: 250px; }
 
+  /* Promoció */
+  .promo-pct { font-size: 40px; font-weight: 500; line-height: 1; }
+  .promo-pct.ok { color: var(--success-text); }
+  .promo-pct.mid { color: var(--warning-text); }
+  .promo-pct.no { color: var(--danger-text); }
+  .promo-gauge { position: relative; height: 16px; background: var(--surface-2); border-radius: 99px; margin: 22px 0 4px; }
+  .promo-gauge .pf { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; transition: width 0.3s; }
+  .promo-gauge .pf.ok { background: var(--success); }
+  .promo-gauge .pf.mid { background: var(--warning); }
+  .promo-gauge .pf.no { background: var(--danger); }
+  .promo-gauge .pm { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--text); opacity: 0.45; }
+  .promo-gauge .pm b { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font-size: 10px; font-weight: 600; white-space: nowrap; }
+  .promo-gauge-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-faint); }
+  .promo-verdict { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--radius-lg); margin-top: 1rem; }
+  .promo-verdict.ok { background: var(--success-soft); color: var(--success-text); }
+  .promo-verdict.mid { background: var(--warning-soft); color: var(--warning-text); }
+  .promo-verdict.no { background: var(--danger-soft); color: var(--danger-text); }
+  .promo-verdict .pv-icon { font-size: 24px; line-height: 1; flex-shrink: 0; }
+  .promo-verdict strong { display: block; font-size: 16px; }
+  .promo-verdict span { font-size: 13px; }
+  .promo-cond { display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); margin-bottom: 8px; }
+  .promo-cond.met { background: var(--success-soft); border-color: var(--success); }
+  .promo-cond.unmet { background: var(--danger-soft); border-color: var(--danger); }
+  .promo-cond .pc-i { font-size: 16px; line-height: 1.3; flex-shrink: 0; }
+  .promo-cond .pc-b strong { display: block; font-size: 13.5px; }
+  .promo-cond .pc-b span { font-size: 12.5px; color: var(--text-muted); }
+
   @media (max-width: 720px) {
     body { padding: 1rem; }
     .resum { grid-template-columns: repeat(2, 1fr); }
     .params-grid { grid-template-columns: 1fr; }
+    #promo-resum { grid-template-columns: repeat(2, 1fr) !important; }
   }
 </style>
 </head>
@@ -256,18 +287,38 @@
         <span id="rep-titol">Repartiment de càrrega lectiva</span>
       </div>
       <p style="font-size: 13px; color: var(--text-muted); margin: 0;">
-        Les hores setmanals de cada mòdul es calculen com a <strong>mitjana anual</strong>:
-        hores totals del mòdul ÷ setmanes del curs. D'aquesta manera es té en compte que
-        l'alumnat va a pràctiques o que un curs acaba abans. Límits: <strong>jornada sencera 18–21 h/set.</strong>,
-        <strong>mitja jornada fins a 9 h/set.</strong>
+        Per cada plaça es mostren <strong>dues</strong> mesures de càrrega lectiva:
+        <strong>H./set. fins FEMPO</strong> (les hores reals fins que l'alumnat va a pràctiques)
+        i <strong>H./set. mitjana</strong> (la mitjana anual: hores totals ÷ setmanes del curs).
+        Per als mòduls de 1r, les dues xifres acostumen a coincidir. Per als de 2n, hi ha diferència
+        perquè el mòdul es deixa d'impartir quan l'alumnat va a FEMPO.<br>
+        Límits jornada sencera: <strong>mitjana 18–21 h</strong>, <strong>fins FEMPO màx. 24 h</strong>.
+        Mitja jornada: <strong>mitjana ≤ 9 h</strong>, <strong>fins FEMPO màx. 12 h</strong>.
       </p>
     </div>
 
     <div id="professors-container"></div>
 
     <div class="actions">
-      <button class="btn btn-purple" id="add-professor">+ Afegir professor/a</button>
+      <button class="btn btn-purple" id="add-professor">+ Afegir plaça</button>
+      <button class="btn hidden" id="aplicar-plantilla-sanitat">Aplicar plantilla Sanitat (7 places)</button>
     </div>
+  </div>
+
+  <!-- VISTA PROMOCIÓ -->
+  <div id="vista-promocio" class="hidden">
+    <div class="params">
+      <div class="params-title"><span>Promoció a segon curs</span></div>
+      <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+        <label style="font-size: 12px; color: var(--text-muted);">Grup de 1r</label>
+        <select id="promo-grup" style="min-width: 280px;"></select>
+        <span id="promo-mode-badge"></span>
+      </div>
+      <p id="promo-rule" style="font-size: 13px; color: var(--text-muted); margin: 12px 0 0; line-height: 1.5;"></p>
+    </div>
+    <div id="promo-resum" class="resum"></div>
+    <div id="promo-content"></div>
+    <p class="nota" id="promo-nota"></p>
   </div>
 </div>
 
@@ -281,14 +332,14 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ========== CONSTANTS ==========
 const GRUPS = [
-  { id: 'gb1', nom: '1r GB Serveis Comercials (COM11A)', curt: 'COM11A', dept: 'comerc' },
-  { id: 'gb2', nom: '2n GB Serveis Comercials (COM11B)', curt: 'COM11B', dept: 'comerc' },
-  { id: 'cm-ac1', nom: '1r GM Activitats Comercials (COM21A)', curt: 'COM21A', dept: 'comerc' },
-  { id: 'cm-ac2', nom: '2n GM Activitats Comercials (COM21B)', curt: 'COM21B', dept: 'comerc' },
-  { id: 'cm-fp1', nom: '1r GM Farmàcia i Parafarmàcia (SAN21A)', curt: 'SAN21A', dept: 'sanitat' },
-  { id: 'cm-fp2', nom: '2n GM Farmàcia i Parafarmàcia (SAN21B)', curt: 'SAN21B', dept: 'sanitat' },
-  { id: 'cs-mp1', nom: '1r GS Màrqueting i Publicitat (COM31A)', curt: 'COM31A', dept: 'comerc' },
-  { id: 'cs-mp2', nom: '2n GS Màrqueting i Publicitat (COM31B)', curt: 'COM31B', dept: 'comerc' }
+  { id: 'gb1', nom: '1r GB Serveis Comercials (COM11A)', curt: 'COM11A', dept: 'comerc', nivell: 1 },
+  { id: 'gb2', nom: '2n GB Serveis Comercials (COM11B)', curt: 'COM11B', dept: 'comerc', nivell: 2 },
+  { id: 'cm-ac1', nom: '1r GM Activitats Comercials (COM21A)', curt: 'COM21A', dept: 'comerc', nivell: 1 },
+  { id: 'cm-ac2', nom: '2n GM Activitats Comercials (COM21B)', curt: 'COM21B', dept: 'comerc', nivell: 2 },
+  { id: 'cm-fp1', nom: '1r GM Farmàcia i Parafarmàcia (SAN21A)', curt: 'SAN21A', dept: 'sanitat', nivell: 1 },
+  { id: 'cm-fp2', nom: '2n GM Farmàcia i Parafarmàcia (SAN21B)', curt: 'SAN21B', dept: 'sanitat', nivell: 2 },
+  { id: 'cs-mp1', nom: '1r GS Màrqueting i Publicitat (COM31A)', curt: 'COM31A', dept: 'comerc', nivell: 1 },
+  { id: 'cs-mp2', nom: '2n GS Màrqueting i Publicitat (COM31B)', curt: 'COM31B', dept: 'comerc', nivell: 2 }
 ];
 
 const REPARTIMENTS = [
@@ -296,25 +347,48 @@ const REPARTIMENTS = [
   { id: 'rep-comerc', nom: 'Repartiment Comerç 26/27', curt: 'Rep. Comerç', dept: 'comerc' }
 ];
 
+// Tasques no lectives amb hores fixes per defecte
+const TASQUES = [
+  { codi: 'tutoria', nom: 'Tutoria', hores: 1 },
+  { codi: 'salut', nom: 'Comissió de Salut', hores: 2 },
+  { codi: 'fp_distancia', nom: 'Coordinació FP a distància', hores: 3 },
+  { codi: 'ateca', nom: 'Comissió ATECA', hores: 2 },
+  { codi: 'emprenedoria', nom: 'Comissió Emprenedoria', hores: 2 },
+  { codi: 'erasmus_gm', nom: 'Comissió Erasmus GM', hores: 1 },
+  { codi: 'erasmus_gs', nom: 'Comissió Erasmus GS', hores: 1 },
+  { codi: 'fempo', nom: 'FEMPO', hores: 3 },
+  { codi: 'fct', nom: 'FCT', hores: 4 }
+];
+
+// Configuració de places per departament (per al preset inicial)
+const PRESET_SANITAT = [
+  { especialitat: 'Processos Sanitaris' },
+  { especialitat: 'Processos Sanitaris' },
+  { especialitat: 'Procediments de Diagnòstic Clínic i Ortopèdic' },
+  { especialitat: 'Procediments de Diagnòstic Clínic i Ortopèdic' },
+  { especialitat: 'Procediments Sanitaris i Assistencials' },
+  { especialitat: 'Procediments Sanitaris i Assistencials' },
+  { especialitat: 'Procediments Sanitaris i Assistencials' }
+];
+
 const PARAMS_DEFAULT_GB = { setmanesTotal: 32, horesSetmanals: 30, horesFempo: 120, horesDia: 6 };
 const PARAMS_DEFAULT_GM_GS = { setmanesTotal: 32, horesSetmanals: 31, horesFempo: 120, horesDia: 6 };
 
 // Retorna els paràmetres per defecte segons el tipus de grup
 function paramsDefaultPerGrup(grupId) {
-  // Grau Bàsic (gb1, gb2) → 30 h/setmana
-  // Resta (Grau Mitjà i Grau Superior) → 31 h/setmana
   if (grupId === 'gb1' || grupId === 'gb2') {
     return Object.assign({}, PARAMS_DEFAULT_GB);
   }
   return Object.assign({}, PARAMS_DEFAULT_GM_GS);
 }
 
-// Per compatibilitat (usat en algun lloc del codi)
 const PARAMS_DEFAULT = PARAMS_DEFAULT_GM_GS;
 const SETMANES_CURS_DEFAULT = 32;
+// Límits: mitjana anual per a comptar la càrrega total del curs;
+//         finsFempo per a la càrrega real fins que l'alumnat va a FEMPO
 const LIMITS = {
-  sencera: { min: 18, max: 21 },
-  mitja: { min: 0, max: 9 }
+  sencera: { mitjanaMin: 18, mitjanaMax: 21, finsFempoMax: 24 },
+  mitja:   { mitjanaMin: 0,  mitjanaMax: 9,  finsFempoMax: 12 }
 };
 
 const EXEMPLE_AC1 = [
@@ -334,6 +408,28 @@ let repartiments = {}; // repartiments[repId] = { professors: [...] }
 let prefs = { arrodonir: false };
 let tabActiu = GRUPS[0].id;
 let saveTimeouts = {};
+
+// ========== ESTAT PROMOCIÓ (només sessió, no es desa) ==========
+const PROMO_TAB = '__promocio__';
+const PROMO_LLINDAR_PROMO = 0.65;   // promociona
+const PROMO_LLINDAR_RESERVA = 0.50; // conserva reserva de plaça
+const PROMO_FPB_MAX_PEND = 0.20;    // grau bàsic: màx. pendents professionals
+let promoSel = null;                // grup de 1r seleccionat
+const promoMarks = {};              // promoMarks[grupId] = { failed:{idx:true}, tipus:{idx:'amb'|'prof'} }
+
+function esTabPromocio(tabId) { return tabId === PROMO_TAB; }
+function esGrauBasic(grupId) { return !!grupId && grupId.indexOf('gb') === 0; }
+function promoEsAmbitPerDefecte(nom) { return /comunicaci|ci[èe]ncies|àmbit|ambit/i.test(nom || ''); }
+function promoGetMarks(grupId) {
+  if (!promoMarks[grupId]) promoMarks[grupId] = { failed: {}, tipus: {} };
+  return promoMarks[grupId];
+}
+function promoTipusDe(grupId, i) {
+  const m = promoGetMarks(grupId);
+  if (m.tipus[i] !== undefined) return m.tipus[i];
+  return promoEsAmbitPerDefecte(state[grupId].modules[i].nom) ? 'amb' : 'prof';
+}
+function promoFmt(n) { return Number(n).toLocaleString('ca-ES'); }
 
 // ========== DESAR / CARREGAR ==========
 function mostrarDesat(estat) {
@@ -385,7 +481,19 @@ async function carregarDades() {
     if (saved) {
       repartiments[r.id] = { professors: saved.professors || [] };
     } else {
-      repartiments[r.id] = { professors: [] };
+      // Preset inicial per a Sanitat amb les 7 places del departament
+      if (r.id === 'rep-sanitat') {
+        repartiments[r.id] = {
+          professors: PRESET_SANITAT.map(p => ({
+            nom: '',
+            especialitat: p.especialitat,
+            jornada: 'sencera',
+            assignacions: []
+          }))
+        };
+      } else {
+        repartiments[r.id] = { professors: [] };
+      }
       desarRepartiment(r.id, true);
     }
   });
@@ -479,6 +587,49 @@ function calcularFempo(grupId) {
   }
 }
 
+// Calcula per cada mòdul d'un grup: hores al centre, hores setmanals (reals),
+// hores setmanals arrodonides amb compensació, i mitjana anual.
+// Retorna un array paral·lel a g.modules.
+function calculaArrodonitsGrup(grupId) {
+  const g = state[grupId];
+  if (!g) return [];
+  calcularFempo(grupId);
+
+  const horesSetFempo = g.params.horesDia * 5;
+  const setFempo = horesSetFempo > 0 ? g.params.horesFempo / horesSetFempo : 0;
+  const setCentre = g.params.setmanesTotal - setFempo;
+
+  const calculats = g.modules.map(m => {
+    const horesCentre = m.total - (m.fempoCalc || 0);
+    const horesSet = setCentre > 0 ? horesCentre / setCentre : 0;
+    const mitjana = g.params.setmanesTotal > 0 ? horesCentre / g.params.setmanesTotal : 0;
+    return { horesCentre, horesSet, mitjana };
+  });
+
+  // Arrodoniment compensat (mètode dels grans residus)
+  const totSetReal = calculats.reduce((s, c) => s + c.horesSet, 0);
+  const objectiu = Math.round(totSetReal);
+  const arrodonits = calculats.map((c, i) => ({
+    idx: i,
+    base: Math.floor(c.horesSet),
+    residu: c.horesSet - Math.floor(c.horesSet),
+    valor: Math.floor(c.horesSet)
+  }));
+  const sumaBase = arrodonits.reduce((s, a) => s + a.base, 0);
+  const perRepartir = objectiu - sumaBase;
+  const ordenats = [...arrodonits].sort((a, b) => b.residu - a.residu);
+  for (let k = 0; k < perRepartir && k < ordenats.length; k++) {
+    arrodonits[ordenats[k].idx].valor = ordenats[k].base + 1;
+  }
+
+  return calculats.map((c, i) => ({
+    horesCentre: c.horesCentre,
+    horesSet: c.horesSet,
+    horesSetArr: arrodonits[i].valor,
+    mitjana: c.mitjana
+  }));
+}
+
 // Obté tots els mòduls d'un departament (per al desplegable de repartiment)
 function modulsDelDept(dept) {
   const llista = [];
@@ -520,6 +671,15 @@ function renderTabs() {
     btn.onclick = () => { tabActiu = r.id; render(); };
     tabs.appendChild(btn);
   });
+  const sep2 = document.createElement('div');
+  sep2.className = 'tab-separator';
+  tabs.appendChild(sep2);
+  const btnPromo = document.createElement('button');
+  btnPromo.className = 'tab promo' + (tabActiu === PROMO_TAB ? ' active' : '');
+  btnPromo.textContent = 'Promoció';
+  btnPromo.title = 'Càlcul de promoció a 2n curs';
+  btnPromo.onclick = () => { tabActiu = PROMO_TAB; render(); };
+  tabs.appendChild(btnPromo);
 }
 
 // ========== RENDER VISTA GRUP ==========
@@ -566,30 +726,10 @@ function renderVistaGrup() {
     tbody.appendChild(tr);
   }
 
-  // Primera passada: calcular tots els valors reals
-  const calculats = g.modules.map(m => {
-    const horesCentre = m.total - m.fempoCalc;
-    const horesSet = setCentre > 0 ? horesCentre / setCentre : 0;
-    return { horesCentre, horesSet };
-  });
-
-  // Calcular arrodoniment compensat (mètode dels grans residus)
-  // Objectiu: que la suma dels valors arrodonits coincideixi amb l'arrodoniment de la suma real
-  const totSetReal = calculats.reduce((s, c) => s + c.horesSet, 0);
-  const objectiu = Math.round(totSetReal);
-  const arrodonits = calculats.map((c, i) => ({
-    idx: i,
-    base: Math.floor(c.horesSet),
-    residu: c.horesSet - Math.floor(c.horesSet),
-    valor: Math.floor(c.horesSet)
-  }));
-  const sumaBase = arrodonits.reduce((s, a) => s + a.base, 0);
-  const perRepartir = objectiu - sumaBase;
-  // Ordenem per residu descendent i sumem +1 als perRepartir mòduls amb major residu
-  const ordenats = [...arrodonits].sort((a, b) => b.residu - a.residu);
-  for (let k = 0; k < perRepartir && k < ordenats.length; k++) {
-    arrodonits[ordenats[k].idx].valor = ordenats[k].base + 1;
-  }
+  // Càlcul d'arrodoniments compensats (mateix helper que es fa servir al repartiment)
+  const arrodonitsCalc = calculaArrodonitsGrup(tabActiu);
+  const calculats = arrodonitsCalc.map(a => ({ horesCentre: a.horesCentre, horesSet: a.horesSet }));
+  const arrodonits = arrodonitsCalc.map(a => ({ valor: a.horesSetArr }));
 
   let totHores = 0, totFempo = 0, totCentre = 0, totSet = 0, totLect = 0, totCons = 0, hiHaCons = false;
   g.modules.forEach((m, i) => {
@@ -696,114 +836,198 @@ function renderVistaRepartiment() {
   const cont = document.getElementById('professors-container');
   cont.innerHTML = '';
 
+  // Pre-calculem els arrodoniments de cada grup del departament una sola vegada
+  const grupsDept = GRUPS.filter(g => g.dept === rep.dept);
+  const arrodonitsPerGrup = {};
+  grupsDept.forEach(g => { arrodonitsPerGrup[g.id] = calculaArrodonitsGrup(g.id); });
+
+  // Helper: obté les hores (fins FEMPO i mitjana) per a una assignació
+  function calculaHoresAssig(a) {
+    if (a.tipus === 'ref' && a.grupId !== undefined && a.modIdx !== undefined) {
+      const arr = arrodonitsPerGrup[a.grupId];
+      if (arr && arr[a.modIdx]) {
+        return { finsFempo: arr[a.modIdx].horesSetArr, mitjana: arr[a.modIdx].mitjana, ok: true };
+      }
+      return { finsFempo: 0, mitjana: 0, ok: false };
+    }
+    if (a.tipus === 'tasca') {
+      const t = TASQUES.find(tt => tt.codi === a.codi);
+      const h = (a.horesManual !== null && a.horesManual !== undefined) ? a.horesManual : (t ? t.hores : 0);
+      return { finsFempo: h, mitjana: h, ok: true };
+    }
+    // Manual (ESO i altres). Suport per a dos formats:
+    // - Nou: { horesSetManual: 4 }
+    // - Antic: { totalManual: 140, setmanesManual: 32 }
+    if (a.horesSetManual !== undefined && a.horesSetManual !== null) {
+      return { finsFempo: a.horesSetManual, mitjana: a.horesSetManual, ok: true };
+    }
+    const setmanesCurs = a.setmanesManual || SETMANES_CURS_DEFAULT;
+    const totalMod = a.totalManual || 0;
+    const h = setmanesCurs > 0 ? totalMod / setmanesCurs : 0;
+    return { finsFempo: h, mitjana: h, ok: true };
+  }
+
   if (profs.length === 0) {
     cont.innerHTML = '<p style="color: var(--text-faint); font-style: italic; text-align: center; padding: 2rem;">Encara no hi ha cap professor/a. Afegeix-ne un amb el botó de sota.</p>';
     return;
   }
 
-  const modulsDept = modulsDelDept(rep.dept);
-
   profs.forEach((prof, pIdx) => {
-    const limit = LIMITS[prof.jornada || 'sencera'];
-    let totalH = 0;
+    const jornada = prof.jornada || 'sencera';
+    const limit = LIMITS[jornada];
     prof.assignacions = prof.assignacions || [];
+
+    // Calcula totals
+    let totFinsFempo = 0, totMitjana = 0;
     prof.assignacions.forEach(a => {
-      let setmanesCurs = SETMANES_CURS_DEFAULT;
-      let totalMod = a.totalManual || 0;
-      if (a.tipus === 'ref' && a.grupId !== undefined && a.modIdx !== undefined) {
-        const grup = state[a.grupId];
-        if (grup && grup.modules[a.modIdx]) {
-          totalMod = grup.modules[a.modIdx].total;
-          setmanesCurs = grup.params.setmanesTotal || SETMANES_CURS_DEFAULT;
-        }
-      } else if (a.setmanesManual) {
-        setmanesCurs = a.setmanesManual;
-      }
-      a.horesSetCalc = setmanesCurs > 0 ? totalMod / setmanesCurs : 0;
-      totalH += a.horesSetCalc;
+      const h = calculaHoresAssig(a);
+      a._h = h;
+      totFinsFempo += h.finsFempo;
+      totMitjana += h.mitjana;
     });
 
-    let badgeClass = 'ok', badgeText = 'OK';
-    if (prof.jornada === 'sencera') {
-      if (totalH < limit.min) { badgeClass = 'warn'; badgeText = 'Falten ' + (limit.min - totalH).toFixed(2) + ' h'; }
-      else if (totalH > limit.max) { badgeClass = 'err'; badgeText = 'Sobren ' + (totalH - limit.max).toFixed(2) + ' h'; }
-      else { badgeText = 'Dins límits (' + limit.min + '–' + limit.max + ' h)'; }
+    // Badge mitjana (límit principal)
+    let badgeMitClass = 'ok', badgeMitText;
+    if (jornada === 'sencera') {
+      if (totMitjana < limit.mitjanaMin) { badgeMitClass = 'warn'; badgeMitText = 'Mitjana baixa (mín. ' + limit.mitjanaMin + ' h)'; }
+      else if (totMitjana > limit.mitjanaMax) { badgeMitClass = 'err'; badgeMitText = 'Mitjana excedida (màx. ' + limit.mitjanaMax + ' h)'; }
+      else badgeMitText = 'Mitjana dins límits (' + limit.mitjanaMin + '–' + limit.mitjanaMax + ' h)';
     } else {
-      if (totalH > limit.max) { badgeClass = 'err'; badgeText = 'Sobren ' + (totalH - limit.max).toFixed(2) + ' h'; }
-      else { badgeText = 'Dins límit (≤ ' + limit.max + ' h)'; }
+      if (totMitjana > limit.mitjanaMax) { badgeMitClass = 'err'; badgeMitText = 'Mitjana excedida (màx. ' + limit.mitjanaMax + ' h)'; }
+      else badgeMitText = 'Mitjana dins límit (≤ ' + limit.mitjanaMax + ' h)';
     }
+
+    // Badge fins FEMPO (límit secundari)
+    let badgeFFClass = 'ok', badgeFFText;
+    if (totFinsFempo > limit.finsFempoMax) { badgeFFClass = 'err'; badgeFFText = 'Fins FEMPO excedit (màx. ' + limit.finsFempoMax + ' h)'; }
+    else badgeFFText = 'Fins FEMPO OK (≤ ' + limit.finsFempoMax + ' h)';
 
     const card = document.createElement('div');
     card.className = 'professor-card';
 
+    // Construir taula d'assignacions
     let assignacionsHTML = '';
     if (prof.assignacions.length === 0) {
-      assignacionsHTML = '<p style="color: var(--text-faint); font-size: 13px; font-style: italic; margin: 0.5rem 0;">Encara no hi ha mòduls assignats.</p>';
+      assignacionsHTML = '<p style="color: var(--text-faint); font-size: 13px; font-style: italic; margin: 0.5rem 0;">Encara no hi ha res assignat. Tria una opció del desplegable.</p>';
     } else {
-      assignacionsHTML = '<div class="table-wrap" style="margin-bottom: 0; box-shadow:none; border-radius:0; border:none; padding:0;"><table style="min-width:0;"><colgroup><col style="width:50%"><col style="width:13%"><col style="width:13%"><col style="width:13%"><col style="width:6%"><col style="width:5%"></colgroup><thead><tr><th>Mòdul</th><th class="right">Total h.</th><th class="right">Set./curs</th><th class="right">H./set.</th><th class="center">Tipus</th><th></th></tr></thead><tbody>';
+      assignacionsHTML = '<div class="table-wrap" style="margin-bottom: 0; box-shadow:none; border:none; padding:0;">'
+        + '<table style="min-width:0;"><colgroup><col style="width:46%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:6%"><col style="width:6%"></colgroup>'
+        + '<thead><tr><th>Concepte</th><th class="center">Tipus</th>'
+        + '<th class="right" title="Hores setmanals reals fins que l\'alumnat va a FEMPO">H./set. fins FEMPO</th>'
+        + '<th class="right" title="Mitjana anual: hores totals dividides per les setmanes del curs">H./set. mitjana</th>'
+        + '<th class="center">Hores</th><th></th></tr></thead><tbody>';
+
       prof.assignacions.forEach((a, aIdx) => {
-        let nomMod = a.nomManual || '';
-        let totalMod = a.totalManual || 0;
-        let setmanesCurs = a.setmanesManual || SETMANES_CURS_DEFAULT;
-        let tipusLabel = 'Manual';
-        let nomEditable = true;
+        const h = a._h;
+        let nomMod = '', tipusBadge = '', editable = false;
+
         if (a.tipus === 'ref' && a.grupId !== undefined && a.modIdx !== undefined) {
           const grup = state[a.grupId];
           const grupInfo = GRUPS.find(gg => gg.id === a.grupId);
           if (grup && grup.modules[a.modIdx]) {
             nomMod = grup.modules[a.modIdx].nom + ' (' + grupInfo.curt + ')';
-            totalMod = grup.modules[a.modIdx].total;
-            setmanesCurs = grup.params.setmanesTotal || SETMANES_CURS_DEFAULT;
+            tipusBadge = grupInfo.nivell === 1
+              ? '<span class="badge ok" style="font-size:11px;">1r</span>'
+              : '<span class="badge warn" style="font-size:11px;">2n</span>';
           } else {
             nomMod = '⚠ Mòdul referenciat no trobat';
+            tipusBadge = '<span class="badge err" style="font-size:11px;">!</span>';
           }
-          tipusLabel = 'FP';
-          nomEditable = false;
+        } else if (a.tipus === 'tasca') {
+          const t = TASQUES.find(tt => tt.codi === a.codi);
+          nomMod = t ? t.nom : '⚠ Tasca desconeguda';
+          tipusBadge = '<span class="badge" style="font-size:11px; background: var(--purple-soft); color: var(--purple-text);">Tasca</span>';
+          editable = true;
+        } else {
+          nomMod = a.nomManual || a.nom || 'Nou mòdul';
+          tipusBadge = '<span class="badge" style="font-size:11px; background: var(--surface-2); color: var(--text-muted);">Altre</span>';
+          editable = true;
         }
+
+        // Cel·la d'hores editables (per a tasques i manuals)
+        let cellHores = '—';
+        if (a.tipus === 'tasca') {
+          const t = TASQUES.find(tt => tt.codi === a.codi);
+          const valActual = (a.horesManual !== null && a.horesManual !== undefined) ? a.horesManual : (t ? t.hores : 0);
+          cellHores = '<input type="number" min="0" step="0.5" value="' + valActual + '" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="horesTasca" style="width:60px;">';
+        } else if (a.tipus !== 'ref') {
+          // Manual: format nou (horesSetManual) o antic (totalManual+setmanesManual)
+          if (a.horesSetManual !== undefined && a.horesSetManual !== null) {
+            cellHores = '<input type="number" min="0" step="0.5" value="' + a.horesSetManual + '" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="horesSetManual" style="width:60px;">';
+          } else {
+            const total = a.totalManual || 0;
+            const setm = a.setmanesManual || SETMANES_CURS_DEFAULT;
+            cellHores = '<span style="font-size:11px; color:var(--text-faint);" title="Format antic: ' + total + 'h / ' + setm + ' setm.">migrar</span>';
+          }
+        }
+
+        // Nom: editable per a manual, no editable per a ref/tasca
+        const cellNom = (a.tipus === 'manual' || (a.tipus !== 'ref' && a.tipus !== 'tasca'))
+          ? '<input type="text" value="' + (a.nomManual || a.nom || '').replace(/"/g, '&quot;') + '" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="nomManual" style="width:100%;">'
+          : '<span title="' + nomMod + '">' + nomMod + '</span>';
+
         assignacionsHTML += '<tr>'
-          + '<td>' + (nomEditable
-              ? '<input type="text" value="' + nomMod.replace(/"/g, '&quot;') + '" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="nomManual" style="width:100%;">'
-              : '<span title="' + nomMod + '">' + nomMod + '</span>')
-          + '</td>'
-          + '<td class="right">' + (nomEditable
-              ? '<input type="number" min="0" value="' + totalMod + '" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="totalManual" style="width:75px;">'
-              : '<span>' + totalMod + '</span>')
-          + '</td>'
-          + '<td class="right">' + (nomEditable
-              ? '<input type="number" min="1" value="' + setmanesCurs + '" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="setmanesManual" style="width:65px;">'
-              : '<span>' + setmanesCurs + '</span>')
-          + '</td>'
-          + '<td class="right" style="font-weight:500; color: var(--accent-text);">' + a.horesSetCalc.toFixed(2) + '</td>'
-          + '<td class="center"><span class="badge ' + (a.tipus === 'ref' ? 'ok' : 'warn') + '" style="font-size:11px;">' + tipusLabel + '</span></td>'
+          + '<td>' + cellNom + '</td>'
+          + '<td class="center">' + tipusBadge + '</td>'
+          + '<td class="right" style="font-weight:500;">' + h.finsFempo.toFixed(0) + '</td>'
+          + '<td class="right" style="font-weight:500; color: var(--accent-text);">' + h.mitjana.toFixed(2) + '</td>'
+          + '<td class="center">' + cellHores + '</td>'
           + '<td class="center"><button class="btn-icon" data-pidx="' + pIdx + '" data-aidx="' + aIdx + '" data-camp="delAssig">✕</button></td>'
           + '</tr>';
       });
-      assignacionsHTML += '<tr style="border-top:2px solid var(--border-strong); font-weight:500;"><td>Total</td><td></td><td></td><td class="right" style="color: var(--accent-text);">' + totalH.toFixed(2) + '</td><td></td><td></td></tr>';
+      assignacionsHTML += '<tr style="border-top:2px solid var(--border-strong); font-weight:500;">'
+        + '<td colspan="2">Total</td>'
+        + '<td class="right">' + totFinsFempo.toFixed(0) + '</td>'
+        + '<td class="right" style="color: var(--accent-text);">' + totMitjana.toFixed(2) + '</td>'
+        + '<td></td><td></td></tr>';
       assignacionsHTML += '</tbody></table></div>';
     }
 
-    // Desplegable de mòduls disponibles
-    let optsHTML = '<option value="">— Tria un mòdul FP del departament —</option>';
-    modulsDept.forEach(m => {
-      optsHTML += '<option value="' + m.grupId + '|' + m.idx + '">' + m.grupCurt + ' · ' + m.nom + ' (' + m.total + 'h)</option>';
+    // Desplegable d'opcions agrupades
+    let optsHTML = '<option value="">— Tria què afegir —</option>';
+    optsHTML += '<optgroup label="Tasques no lectives">';
+    TASQUES.forEach(t => {
+      optsHTML += '<option value="tasca|' + t.codi + '">' + t.nom + ' (' + t.hores + 'h)</option>';
+    });
+    optsHTML += '</optgroup>';
+    grupsDept.filter(g => g.nivell === 1).forEach(g => {
+      optsHTML += '<optgroup label="Mòduls de 1r · ' + g.curt + '">';
+      state[g.id].modules.forEach((m, idx) => {
+        optsHTML += '<option value="ref|' + g.id + '|' + idx + '">' + m.nom + ' (' + m.total + 'h)</option>';
+      });
+      optsHTML += '</optgroup>';
+    });
+    grupsDept.filter(g => g.nivell === 2).forEach(g => {
+      optsHTML += '<optgroup label="Mòduls de 2n · ' + g.curt + '">';
+      state[g.id].modules.forEach((m, idx) => {
+        optsHTML += '<option value="ref|' + g.id + '|' + idx + '">' + m.nom + ' (' + m.total + 'h)</option>';
+      });
+      optsHTML += '</optgroup>';
     });
 
     card.innerHTML =
-      '<div class="professor-header">'
-      + '<input type="text" value="' + (prof.nom || '').replace(/"/g, '&quot;') + '" placeholder="Nom del professor/a" data-pidx="' + pIdx + '" data-camp="nom">'
-      + '<select data-pidx="' + pIdx + '" data-camp="jornada">'
-      + '<option value="sencera"' + ((prof.jornada || 'sencera') === 'sencera' ? ' selected' : '') + '>Jornada sencera (18–21 h)</option>'
-      + '<option value="mitja"' + (prof.jornada === 'mitja' ? ' selected' : '') + '>Mitja jornada (≤ 9 h)</option>'
-      + '</select>'
-      + '<span style="font-weight:500; font-size:15px;">' + totalH.toFixed(2) + ' h/set.</span>'
-      + '<span class="badge ' + badgeClass + '">' + badgeText + '</span>'
-      + '<button class="btn-icon" data-pidx="' + pIdx + '" data-camp="delProf" title="Eliminar professor/a">✕</button>'
+      '<div class="professor-header" style="flex-direction: column; align-items: stretch; gap: 8px;">'
+        + '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">'
+          + '<input type="text" value="' + (prof.nom || '').replace(/"/g, '&quot;') + '" placeholder="Nom del professor/a" data-pidx="' + pIdx + '" data-camp="nom" style="flex:1; min-width:180px;">'
+          + '<input type="text" value="' + (prof.especialitat || '').replace(/"/g, '&quot;') + '" placeholder="Especialitat" data-pidx="' + pIdx + '" data-camp="especialitat" style="flex:1; min-width:200px;">'
+          + '<select data-pidx="' + pIdx + '" data-camp="jornada">'
+            + '<option value="sencera"' + (jornada === 'sencera' ? ' selected' : '') + '>Jornada sencera</option>'
+            + '<option value="mitja"' + (jornada === 'mitja' ? ' selected' : '') + '>Mitja jornada</option>'
+          + '</select>'
+          + '<button class="btn-icon" data-pidx="' + pIdx + '" data-camp="delProf" title="Eliminar plaça">✕</button>'
+        + '</div>'
+        + '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:13px;">'
+          + '<span><strong>' + totFinsFempo.toFixed(0) + ' h</strong> fins FEMPO</span>'
+          + '<span class="badge ' + badgeFFClass + '">' + badgeFFText + '</span>'
+          + '<span style="margin-left:8px;"><strong style="color: var(--accent-text);">' + totMitjana.toFixed(2) + ' h</strong> mitjana</span>'
+          + '<span class="badge ' + badgeMitClass + '">' + badgeMitText + '</span>'
+        + '</div>'
       + '</div>'
       + assignacionsHTML
       + '<div class="add-mod-row">'
-      + '<select data-pidx="' + pIdx + '" data-camp="selectMod">' + optsHTML + '</select>'
-      + '<button class="btn" data-pidx="' + pIdx + '" data-camp="addFromSelect">+ Afegir FP</button>'
-      + '<button class="btn" data-pidx="' + pIdx + '" data-camp="addManual">+ Afegir altre (ESO, etc.)</button>'
+        + '<select data-pidx="' + pIdx + '" data-camp="selectMod">' + optsHTML + '</select>'
+        + '<button class="btn" data-pidx="' + pIdx + '" data-camp="addFromSelect">+ Afegir</button>'
+        + '<button class="btn" data-pidx="' + pIdx + '" data-camp="addManual">+ Altre (ESO…)</button>'
       + '</div>';
 
     cont.appendChild(card);
@@ -819,9 +1043,10 @@ function renderVistaRepartiment() {
     if (!prof) return;
 
     if (camp === 'nom') el.addEventListener('change', e => { prof.nom = e.target.value; desar(); render(); });
+    else if (camp === 'especialitat') el.addEventListener('change', e => { prof.especialitat = e.target.value; desar(); render(); });
     else if (camp === 'jornada') el.addEventListener('change', e => { prof.jornada = e.target.value; desar(); render(); });
     else if (camp === 'delProf') el.addEventListener('click', () => {
-      if (confirm('Eliminar el professor/a "' + (prof.nom || 'sense nom') + '"?')) {
+      if (confirm('Eliminar la plaça de "' + (prof.nom || prof.especialitat || 'sense nom') + '"?')) {
         repartimentActual().professors.splice(pidx, 1); desar(); render();
       }
     });
@@ -830,28 +1055,210 @@ function renderVistaRepartiment() {
       if (!sel.value) return;
       const parts = sel.value.split('|');
       prof.assignacions = prof.assignacions || [];
-      prof.assignacions.push({ tipus: 'ref', grupId: parts[0], modIdx: parseInt(parts[1]) });
+      if (parts[0] === 'tasca') {
+        prof.assignacions.push({ tipus: 'tasca', codi: parts[1], horesManual: null });
+      } else if (parts[0] === 'ref') {
+        prof.assignacions.push({ tipus: 'ref', grupId: parts[1], modIdx: parseInt(parts[2]) });
+      }
       desar(); render();
     });
     else if (camp === 'addManual') el.addEventListener('click', () => {
       prof.assignacions = prof.assignacions || [];
-      prof.assignacions.push({ tipus: 'manual', nomManual: 'Nou mòdul', totalManual: 90, setmanesManual: SETMANES_CURS_DEFAULT });
+      prof.assignacions.push({ tipus: 'manual', nomManual: 'Nou', horesSetManual: 3 });
       desar(); render();
     });
     else if (!isNaN(aidx) && prof.assignacions[aidx]) {
       const a = prof.assignacions[aidx];
       if (camp === 'nomManual') el.addEventListener('change', e => { a.nomManual = e.target.value; desar(); render(); });
-      else if (camp === 'totalManual') el.addEventListener('change', e => { a.totalManual = Math.max(0, parseFloat(e.target.value) || 0); desar(); render(); });
-      else if (camp === 'setmanesManual') el.addEventListener('change', e => { a.setmanesManual = Math.max(1, parseFloat(e.target.value) || SETMANES_CURS_DEFAULT); desar(); render(); });
+      else if (camp === 'horesSetManual') el.addEventListener('change', e => { a.horesSetManual = Math.max(0, parseFloat(e.target.value) || 0); desar(); render(); });
+      else if (camp === 'horesTasca') el.addEventListener('change', e => {
+        const v = e.target.value;
+        a.horesManual = (v === '' || v === null) ? null : Math.max(0, parseFloat(v) || 0);
+        desar(); render();
+      });
       else if (camp === 'delAssig') el.addEventListener('click', () => { prof.assignacions.splice(aidx, 1); desar(); render(); });
     }
   });
 }
 
+// ========== RENDER VISTA PROMOCIÓ ==========
+function promoCard(label, val) {
+  return '<div class="resum-card"><div class="resum-label">' + label + '</div><div class="resum-value">' + val + '</div></div>';
+}
+
+function renderVistaPromocio() {
+  document.getElementById('vista-promocio').classList.remove('hidden');
+
+  const grups1r = GRUPS.filter(g => g.nivell === 1);
+  if (!promoSel || !grups1r.find(g => g.id === promoSel)) {
+    const ambDades = grups1r.find(g => state[g.id] && state[g.id].modules && state[g.id].modules.length > 0);
+    promoSel = (ambDades || grups1r[0] || {}).id || null;
+  }
+
+  const sel = document.getElementById('promo-grup');
+  sel.innerHTML = grups1r.map(g => '<option value="' + g.id + '"' + (g.id === promoSel ? ' selected' : '') + '>' + g.nom + '</option>').join('');
+  sel.onchange = e => { promoSel = e.target.value; render(); };
+
+  const fpb = esGrauBasic(promoSel);
+  const g = promoSel ? state[promoSel] : null;
+
+  document.getElementById('promo-mode-badge').innerHTML = fpb
+    ? '<span class="badge warn">Grau bàsic</span>'
+    : '<span class="badge ok">Cicle GM/GS</span>';
+
+  document.getElementById('promo-rule').innerHTML = fpb
+    ? "Al grau bàsic promociona si compleix, <strong>acumulativament</strong>: els mòduls professionals pendents no superen el <strong>20&nbsp;% de l'horari setmanal</strong> i ha superat <strong>com a mínim un àmbit no professional</strong>."
+    : "Promociona qui hagi superat el <strong>65&nbsp;% o més</strong> de la càrrega lectiva anual. Per davall, el <strong>50&nbsp;%</strong> marca si conserva la reserva de plaça o ha de tornar al procés d'admissió.";
+
+  document.getElementById('promo-nota').innerHTML = fpb
+    ? "El 20&nbsp;% es calcula sobre la suma d'hores setmanals dels mòduls (les mateixes que la pestanya d'hores). Comprova que cada mòdul estigui ben classificat com a <strong>Professional</strong> o <strong>Àmbit</strong>."
+    : "El càlcul del 65&nbsp;% i del 50&nbsp;% es fa sobre les <strong>hores anuals</strong> dels mòduls d'aquest grup. No es desa res: és un càlcul ràpid.";
+
+  const resum = document.getElementById('promo-resum');
+  const content = document.getElementById('promo-content');
+
+  if (!g || g.modules.length === 0) {
+    resum.style.gridTemplateColumns = '1fr';
+    resum.innerHTML = '';
+    content.innerHTML = '<div class="validacio warn">Aquest grup no té mòduls introduïts. Afegeix-los a la pestanya d\'hores del grup i tornaran a aparèixer aquí.</div>';
+    return;
+  }
+
+  const marks = promoGetMarks(promoSel);
+  if (fpb) renderPromoFpb(g, marks, resum, content);
+  else renderPromoCicle(g, marks, resum, content);
+}
+
+function promoBindFailed(content) {
+  content.querySelectorAll('input[type="checkbox"][data-pi]').forEach(cb => {
+    cb.addEventListener('change', e => { promoGetMarks(promoSel).failed[+e.target.dataset.pi] = e.target.checked; render(); });
+  });
+}
+
+function renderPromoCicle(g, marks, resum, content) {
+  const totalAny = g.modules.reduce((s, m) => s + (+m.total || 0), 0);
+  const failAny = g.modules.reduce((s, m, i) => s + (marks.failed[i] ? (+m.total || 0) : 0), 0);
+  const passAny = totalAny - failAny;
+  const frac = totalAny > 0 ? passAny / totalAny : 0;
+  const need65 = Math.ceil(totalAny * PROMO_LLINDAR_PROMO);
+  const need50 = totalAny * PROMO_LLINDAR_RESERVA;
+  const pctTxt = totalAny > 0 ? (frac * 100).toFixed(1).replace('.', ',') : '0';
+  const cls = frac >= PROMO_LLINDAR_PROMO ? 'ok' : (frac >= PROMO_LLINDAR_RESERVA ? 'mid' : 'no');
+
+  resum.style.gridTemplateColumns = 'repeat(5, 1fr)';
+  resum.innerHTML =
+    promoCard('Càrrega anual', promoFmt(totalAny) + ' h') +
+    promoCard('Superades', promoFmt(passAny) + ' h') +
+    promoCard('Suspeses', promoFmt(failAny) + ' h') +
+    promoCard('Mínim 65%', promoFmt(need65) + ' h') +
+    promoCard('% superat', pctTxt + ' %');
+
+  const rows = g.modules.map((m, i) => {
+    const failed = !!marks.failed[i];
+    return '<tr' + (failed ? ' style="background: var(--danger-soft);"' : '') + '>'
+      + '<td' + (failed ? ' style="color: var(--danger-text); text-decoration: line-through;"' : '') + '>' + (m.nom || '—') + '</td>'
+      + '<td class="right">' + promoFmt(+m.total || 0) + '</td>'
+      + '<td class="center"><input type="checkbox" data-pi="' + i + '"' + (failed ? ' checked' : '') + '></td>'
+      + '</tr>';
+  }).join('');
+
+  content.innerHTML =
+    '<div class="table-wrap"><table style="min-width: 0;"><colgroup><col style="width:64%"><col style="width:22%"><col style="width:14%"></colgroup>'
+    + '<thead><tr><th>Mòdul</th><th class="right">H. anuals</th><th class="center">Suspès</th></tr></thead>'
+    + '<tbody>' + rows + '</tbody></table></div>'
+    + '<div class="promo-gauge"><div class="pf ' + cls + '" style="width:' + Math.min(100, frac * 100) + '%"></div>'
+    + '<div class="pm" style="left:50%"><b>50%</b></div><div class="pm" style="left:65%"><b>65%</b></div></div>'
+    + '<div class="promo-gauge-scale"><span>0%</span><span>100%</span></div>'
+    + promoVerdictCicle(cls, frac, passAny, need65, need50);
+
+  promoBindFailed(content);
+}
+
+function promoVerdictCicle(cls, frac, passAny, need65, need50) {
+  let icon, title, sub;
+  if (cls === 'ok') {
+    icon = '✓'; title = 'Promociona a 2n curs';
+    sub = 'Supera el 65% per ' + ((frac * 100) - 65).toFixed(1).replace('.', ',') + ' punts.';
+  } else if (cls === 'mid') {
+    icon = '!'; title = 'No promociona — conserva reserva de plaça';
+    sub = 'Entre el 50% i el 65%. Repeteix però manté la plaça. Li falten ' + promoFmt(Math.ceil(need65 - passAny)) + ' h per promocionar.';
+  } else {
+    icon = '✕'; title = 'No promociona — torna al procés d\'admissió';
+    sub = 'Per davall del 50%. Li falten ' + promoFmt(Math.ceil(need50 - passAny)) + ' h per conservar la reserva de plaça.';
+  }
+  return '<div class="promo-verdict ' + cls + '"><div class="pv-icon">' + icon + '</div><div><strong>' + title + '</strong><span>' + sub + '</span></div></div>';
+}
+
+function renderPromoFpb(g, marks, resum, content) {
+  const arr = calculaArrodonitsGrup(promoSel);
+  const weekly = g.modules.map((m, i) => (arr[i] ? arr[i].horesSet : 0));
+  const totalW = weekly.reduce((s, w) => s + w, 0);
+  const pendProf = g.modules.reduce((s, m, i) => s + ((promoTipusDe(promoSel, i) === 'prof' && marks.failed[i]) ? weekly[i] : 0), 0);
+  const ambitsTotal = g.modules.filter((m, i) => promoTipusDe(promoSel, i) === 'amb').length;
+  const ambitsPass = g.modules.filter((m, i) => promoTipusDe(promoSel, i) === 'amb' && !marks.failed[i]).length;
+  const fracPend = totalW > 0 ? pendProf / totalW : 0;
+  const condA = totalW > 0 && fracPend <= PROMO_FPB_MAX_PEND;
+  const condB = ambitsPass >= 1;
+  const ok = condA && condB;
+  const dec = n => n.toFixed(1).replace('.', ',');
+
+  resum.style.gridTemplateColumns = 'repeat(4, 1fr)';
+  resum.innerHTML =
+    promoCard('Horari setmanal', dec(totalW) + ' h') +
+    promoCard('Prof. pendents', dec(pendProf) + ' h') +
+    promoCard('% pendent', dec(fracPend * 100) + ' %') +
+    promoCard('Àmbits superats', ambitsPass + '/' + ambitsTotal);
+
+  const rows = g.modules.map((m, i) => {
+    const failed = !!marks.failed[i];
+    const tip = promoTipusDe(promoSel, i);
+    return '<tr' + (failed ? ' style="background: var(--danger-soft);"' : '') + '>'
+      + '<td' + (failed ? ' style="color: var(--danger-text); text-decoration: line-through;"' : '') + '>' + (m.nom || '—') + '</td>'
+      + '<td><select data-ti="' + i + '"><option value="prof"' + (tip === 'prof' ? ' selected' : '') + '>Professional</option><option value="amb"' + (tip === 'amb' ? ' selected' : '') + '>Àmbit no prof.</option></select></td>'
+      + '<td class="right">' + dec(weekly[i]) + '</td>'
+      + '<td class="center"><input type="checkbox" data-pi="' + i + '"' + (failed ? ' checked' : '') + '></td>'
+      + '</tr>';
+  }).join('');
+
+  content.innerHTML =
+    '<div class="table-wrap"><table style="min-width: 0;"><colgroup><col style="width:44%"><col style="width:26%"><col style="width:16%"><col style="width:14%"></colgroup>'
+    + '<thead><tr><th>Mòdul</th><th>Tipus</th><th class="right">H./set.</th><th class="center">Pendent</th></tr></thead>'
+    + '<tbody>' + rows + '</tbody></table></div>'
+    + '<div class="promo-cond ' + (condA ? 'met' : 'unmet') + '"><div class="pc-i">' + (condA ? '✓' : '✕') + '</div><div class="pc-b"><strong>Mòduls professionals pendents ≤ 20% de l\'horari setmanal</strong><span>' + (totalW > 0 ? (dec(pendProf) + ' h pendents de ' + dec(totalW) + ' h = ' + dec(fracPend * 100) + ' % (límit 20&nbsp;%)') : 'Sense hores setmanals.') + '</span></div></div>'
+    + '<div class="promo-cond ' + (condB ? 'met' : 'unmet') + '"><div class="pc-i">' + (condB ? '✓' : '✕') + '</div><div class="pc-b"><strong>Com a mínim un àmbit no professional superat</strong><span>' + (ambitsTotal === 0 ? 'Cap mòdul marcat com a àmbit. Classifica\'ls a la columna Tipus.' : (ambitsPass + ' de ' + ambitsTotal + ' àmbits superats.')) + '</span></div></div>'
+    + promoVerdictFpb(ok, condA, condB);
+
+  promoBindFailed(content);
+  content.querySelectorAll('select[data-ti]').forEach(s => {
+    s.addEventListener('change', e => { promoGetMarks(promoSel).tipus[+e.target.dataset.ti] = e.target.value; render(); });
+  });
+}
+
+function promoVerdictFpb(ok, condA, condB) {
+  if (ok) return '<div class="promo-verdict ok"><div class="pv-icon">✓</div><div><strong>Promociona a 2n curs</strong><span>Compleix les dues condicions del grau bàsic.</span></div></div>';
+  const sub = (!condA && !condB) ? 'No compleix cap de les dues condicions.'
+    : (!condA ? 'Els mòduls professionals pendents superen el 20% de l\'horari setmanal.'
+      : 'No ha superat cap àmbit no professional.');
+  return '<div class="promo-verdict no"><div class="pv-icon">✕</div><div><strong>No promociona a 2n curs</strong><span>' + sub + '</span></div></div>';
+}
+
 function render() {
   renderTabs();
-  if (esTabRepartiment(tabActiu)) renderVistaRepartiment();
-  else renderVistaGrup();
+  if (esTabPromocio(tabActiu)) {
+    document.getElementById('vista-grup').classList.add('hidden');
+    document.getElementById('vista-repartiment').classList.add('hidden');
+    renderVistaPromocio();
+  } else {
+    document.getElementById('vista-promocio').classList.add('hidden');
+    if (esTabRepartiment(tabActiu)) renderVistaRepartiment();
+    else renderVistaGrup();
+  }
+  // Mostrar el botó de plantilla Sanitat només a la pestanya rep-sanitat
+  const btnPlantilla = document.getElementById('aplicar-plantilla-sanitat');
+  if (btnPlantilla) {
+    if (tabActiu === 'rep-sanitat') btnPlantilla.classList.remove('hidden');
+    else btnPlantilla.classList.add('hidden');
+  }
 }
 
 // ========== EVENTS ==========
@@ -860,7 +1267,7 @@ function bindEvents() {
   map.forEach(arr => {
     const id = arr[0], key = arr[1];
     document.getElementById(id).addEventListener('input', e => {
-      if (esTabRepartiment(tabActiu)) return;
+      if (esTabRepartiment(tabActiu) || esTabPromocio(tabActiu)) return;
       grupActual().params[key] = parseFloat(e.target.value);
       document.getElementById(id + '-val').textContent = e.target.value;
       desar(); render();
@@ -943,8 +1350,24 @@ function bindEvents() {
   });
 
   document.getElementById('add-professor').addEventListener('click', () => {
-    repartimentActual().professors.push({ nom: 'Nou professor/a', jornada: 'sencera', assignacions: [] });
+    repartimentActual().professors.push({ nom: '', especialitat: '', jornada: 'sencera', assignacions: [] });
     desar(); render();
+  });
+
+  document.getElementById('aplicar-plantilla-sanitat').addEventListener('click', () => {
+    if (!confirm('Aplicar la plantilla de 7 places del departament de Sanitat? Es mantindran les places existents (es PEGAR DARRERE).')) return;
+    const repId = 'rep-sanitat';
+    if (!repartiments[repId]) return;
+    PRESET_SANITAT.forEach(p => {
+      repartiments[repId].professors.push({
+        nom: '',
+        especialitat: p.especialitat,
+        jornada: 'sencera',
+        assignacions: []
+      });
+    });
+    desarRepartiment(repId, false);
+    render();
   });
 
   document.getElementById('exportar').addEventListener('click', () => {
